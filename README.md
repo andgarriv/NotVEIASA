@@ -137,6 +137,21 @@ una release de GitHub. Hay que generarlo con `cargo tauri build` y no con `cargo
 solo así la interfaz va dentro del `.exe`. El instalador opcional queda en
 `src-tauri\target\release\bundle\nsis\`.
 
+### Publicar una versión
+
+1. Cambia la versión en `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` y `package.json`.
+   Después compila una vez (`.\build.ps1`) para que se actualice `Cargo.lock`, y haz commit.
+2. Crea la etiqueta con esa versión y súbela:
+
+   ```powershell
+   git tag v0.2.0
+   git push origin main v0.2.0
+   ```
+
+El workflow `.github/workflows/release.yml` pasa los tests y clippy, compila `NotVEIASA.exe`
+en Windows y crea la release con el `.exe` adjunto. Si la etiqueta no coincide con la versión
+de `tauri.conf.json`, se para sin publicar nada.
+
 ### Estructura
 
 ```
@@ -205,3 +220,10 @@ El vigilante no cambia: envía cada aviso al hub, que lo reparte a todos los can
   guarda en su carpeta de datos el último tema aplicado, así que esa consulta no es fiable.
 - Si la tarea del vigilante sufre un pánico, se registra y se reinicia sola a los 5 s. El perfil
   release mantiene `panic = "unwind"` para que esto funcione.
+
+## Licencia
+
+[MIT](LICENSE) © 2026 Andrés García Rivero.
+
+El icono contiene logotipos de terceros (Junta de Andalucía, Gobierno de España y Toshiba). Son
+de sus titulares y la licencia MIT no los cubre.
