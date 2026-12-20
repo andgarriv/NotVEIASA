@@ -1,0 +1,79 @@
+# Publica una release de GitHub con NotVEIASA.exe al subir una etiqueta de versión:
+#
+#   git tag v0.1.0
+#   git push origin v0.1.0
+#
+# La etiqueta tiene que coincidir con la versión de src-tauri/tauri.conf.json; si no, se para
+# sin publicar nada. Antes de compilar pasa los tests y clippy, igual que build.ps1.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # crear la release y subir el .exe
+
+jobs:
+  release:
+    name: Compilar y publicar
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Comprobar que la etiqueta coincide con la versión de la app
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) {
+            Write-Error "La etiqueta $env:GITHUB_REF_NAME no coincide con la versión $version de tauri.conf.json."
+            exit 1
+          }
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Dependencias del frontend
+        run: npm ci
+
+      - name: Tests
+        working-directory: src-tauri
+        run: cargo test --locked
+
+      - name: Clippy
+        working-directory: src-tauri
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      # `tauri build` (y no `cargo build`) mete la interfaz dentro del .exe.
+      - name: Compilar el .exe portable
+        run: npx tauri build --no-bundle
+
+      - name: Publicar la release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Copy-Item src-tauri/target/release/NotVEIASA.exe NotVEIASA.exe
+          $hash = (Get-FileHash NotVEIASA.exe -Algorithm SHA256).Hash.ToLower()
+          $notes = @(
+            '## Descarga',
+            '',
+            '**NotVEIASA.exe** no se instala: descárgalo y ábrelo. Funciona en Windows 10 y 11.',
+            '',
+            'El .exe no está firmado, así que Windows puede mostrar «Windows protegió su PC».',
+            'Pulsa **Más información** y luego **Ejecutar de todas formas**.',
+            '',
+            "SHA-256 de NotVEIASA.exe: ``$hash``"
+          ) -join "`n"
+          gh release create $env:GITHUB_REF_NAME NotVEIASA.exe --title "NotVEIASA $env:GITHUB_REF_NAME" --notes $notes
