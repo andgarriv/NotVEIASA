@@ -1,0 +1,637 @@
+
+
+	
+	
+	
+	
+
+
+
+
+
+
+
+
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta http-equiv="Pragma" content="no-cache">
+<title>--- ITV VEIASA ---</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link href='/estilos/estilos_web.css' rel="stylesheet" type="text/css">
+
+<link rel="shortcut icon" href="/favicon.ico" type="image/vnd.microsoft.icon">
+<link rel="icon" href="/favicon.ico" type="image/vnd.microsoft.icon">
+
+<script src="js/jquery-3.7.1.min.js" type="text/javascript"></script>
+<script src="js/jquery-ui-1.14.2.min.js" type="text/javascript"></script>
+<script src="js/js.cookie.min.js" type="text/javascript" ></script>
+<script src="js/cufon-yui.js" type="text/javascript"></script>
+<script src="js/Vitesse_325.font.js" type="text/javascript"></script>
+<script src="js/VitesseMedium_350.font.js" type="text/javascript"></script>
+<script src="js/VitesseSansBold_400.font.js" type="text/javascript"></script>
+<script src="js/VitesseSansBook_325.font.js" type="text/javascript"></script>
+<script src="js/scripts.js" type="text/javascript"></script>
+<link rel="stylesheet" href="/estilos/responsive.css" type="text/css" />
+
+</head>
+
+<body>
+<div class="contenedor">
+
+
+
+		
+
+
+<script type="text/javascript">
+  
+
+//Devuelve el valor de la pestaña guardada en la cookie
+function getTabCookie(){
+ return Cookies.get("itv-citas-tab");
+}
+
+//Guarda la pestaña actual en una cookie
+function setTabCookie(tab){
+ Cookies.set("itv-citas-tab", tab);
+}
+
+    
+	
+	function cambiarClasesPestanyas(seleccionada) {
+		if( seleccionada == 0 ) {
+			document.getElementById('tablink1').className = "solicitar activo";
+			document.getElementById('tablink2').className = "anular";
+			document.getElementById('tablink3').className = "consultar";
+		} else if(seleccionada == 1) {
+			document.getElementById('tablink1').className = "solicitar";
+			document.getElementById('tablink2').className = "anular activo";
+			document.getElementById('tablink3').className = "consultar";
+		} else if(seleccionada == 2) {
+			document.getElementById('tablink1').className = "solicitar";
+			document.getElementById('tablink2').className = "anular";
+			document.getElementById('tablink3').className = "consultar activo";
+		}
+	}
+</script>
+
+<script type="text/javascript">
+
+	function redirigeInicio(){ 
+		
+		// Para comprobar si un elemento existe en la pagina con jQuery hay que usar la funcion length
+		// ya que jQuery siempre devuelve un objeto, pero si length es 0, no existe  if($('#someDiv').length ){...}
+		if($("#formulario").length || $("#formulario2").length || $("#formularioAcceso").length || $("#formularioAlta").length) {
+			if(confirm("Los datos que haya a\u00f1adido hasta el momento ser\u00e1n eliminados, \u00bfest\u00e1 seguro que quiere reiniciar el proceso?")){
+				// Tras redirigir, ir a la primera pestanya
+				setTabCookie(0);
+				
+				if(document.getElementById('formulario') != null){
+					document.getElementById('formulario').action="/accesoSolicitudCitaPaso1.do";
+					document.getElementById('formulario').submit();
+				}else if(document.getElementById('formulario2')){
+					document.getElementById('formulario2').action="/accesoSolicitudCitaPaso1.do";
+					document.getElementById('formulario2').submit();
+				}else if(document.getElementById('formularioAcceso')){
+					document.getElementById('formularioAcceso').action="/accesoSolicitudCitaPaso1.do";
+					document.getElementById('formularioAcceso').submit();
+				}else if(document.getElementById('formularioAlta')){
+					document.getElementById('formularioAlta').action="/accesoSolicitudCitaPaso1.do";
+					document.getElementById('formularioAlta').submit();
+				}
+			}
+		} else {
+			// Tras redirigir, ir a la primera pestanya
+			setTabCookie(0);
+
+			window.location = '/accesoSolicitudCitaPaso1.do';
+		}
+		
+	}
+</script>
+
+
+<div class="cabecera">
+		
+		
+			<a href="#" onclick="redirigeInicio();"  class="logo"><span>Verificaciones Industriales de Andaluc&iacute;a, S.A. - Consejer&iacute;a de Hacienda, Industria y Energ&iacute;a</span></a>
+		
+
+        <ul class="enlaces_cabecera clearfix">
+        	<li><a href="http://www.veiasa.es/la_empresa/que_es_veiasa">La Empresa</a></li>
+            <li class="activo"><a href="http://www.veiasa.es/itv/servicios_itv">ITV</a></li>
+            <li><a href="http://www.veiasa.es/metrologia/equipos_medida_y_control">Metrolog&iacute;a</a></li>
+            <li><a href="http://www.veiasa.es/contacto" class="contacto" >Formulario de Contacto</a></li>
+            <li><a href="http://www.juntadeandalucia.es/contratacion/ProfileContractor.action?pkCegr=719996&profileId=CEIC031&code=CEIC031" class="contratante">Perfil del contratante</a></li>
+        </ul>
+</div>
+		
+
+		
+
+	
+	
+	<div class="superior">
+		<h1>Cita Previa</h1>
+	</div>
+	
+
+
+
+
+
+
+
+<script type="text/javascript" src="/js/spin.min.js" charset="UTF-8"></script>
+<script type="text/javascript">
+
+	function volver(){ 
+	
+		document.getElementById('formulario').action="/accesoSolicitudCitaPaso4.do?volverAPaso4Estacion=true";
+		document.getElementById('formulario').submit();
+	
+	}
+
+	$(function() {
+		 
+		 var mostrar = 'true';
+		 if(mostrar){
+			 $("#estacion").removeClass("list_oculto");
+		 }
+			
+	 });
+
+	 var opts = {
+			  lines: 13 // The number of lines to draw
+			, length: 28 // The length of each line
+			, width: 14 // The line thickness
+			, radius: 42 // The radius of the inner circle
+			, scale: 1 // Scales overall size of the spinner
+			, corners: 1 // Corner roundness (0..1)
+			, color: '#000' // #rgb or #rrggbb or array of colors
+			, opacity: 0.25 // Opacity of the lines
+			, rotate: 0 // The rotation offset
+			, direction: 1 // 1: clockwise, -1: counterclockwise
+			, speed: 1 // Rounds per second
+			, trail: 60 // Afterglow percentage
+			, fps: 20 // Frames per second when using setTimeout() as a fallback for CSS
+			, zIndex: 2e9 // The z-index (defaults to 2000000000)
+			, className: 'spinner' // The CSS class to assign to the spinner
+			, top: '50%' // Top position relative to parent
+			, left: '50%' // Left position relative to parent
+			, shadow: false // Whether to render a shadow
+			, hwaccel: false // Whether to use hardware acceleration
+			, position: 'absolute' // Element positioning
+		}
+
+	 function calcularDiaProximaCitaEstacion(idEstacion) {
+		 document.getElementById('modal').style.display='block';
+		 var target = document.getElementById('spinnerContainer');
+		 var spinner = new Spinner(opts).spin(target);
+         $.ajax({
+             type: "POST",
+             url: "/calcularDiaProximaCita.do",
+             data: "idEstacion=" + idEstacion,
+             success: function(response){
+                 var idCalcular = "calcular"+idEstacion;
+                 document.getElementById(idCalcular).style.display = 'none';
+                 var idFecha = "fecha"+idEstacion;
+                 response = response.replace("null", "");
+				 if (!response.includes("No hay disponibles")){
+                	 if (screen.width > 512){
+	                     var idSeleccionar = "seleccionar"+idEstacion;
+	                	 document.getElementById(idSeleccionar).style.display = 'inline';
+	                	 document.getElementById(idFecha).innerHTML = response;
+	                     var idBotonSeleccionar = "idBotonSeleccionar"+idEstacion;
+	                	 document.getElementById(idBotonSeleccionar).href = "/solicitudCitaPaso3.do?idEstacion=" + idEstacion + "&dia=" + response;
+                     } else {
+		                 var idFechaMovil = "fechaMovil"+idEstacion;
+		                 var idBotonFechaMovil = "idBotonFechaMovil"+idEstacion;
+		                 var idFechaDiv = "fechaDiv"+idEstacion;
+	                	 document.getElementById(idFechaMovil).style.display = 'inline';
+	                	 document.getElementById(idFechaDiv).style.display = 'inline';
+	                	 document.getElementById(idFechaDiv).innerHTML = response;
+	                	 document.getElementById(idBotonFechaMovil).href = "/solicitudCitaPaso3.do?idEstacion=" + idEstacion + "&dia=" + response;
+                     }
+                 } else {
+                	 document.getElementById(idFecha).innerHTML = response;
+  				 }
+		         spinner.stop();
+		         document.getElementById('modal').style.display='none';
+             },
+             error: function(e){
+            	 console.log(e);
+		         spinner.stop();
+		         document.getElementById('modal').style.display='none';
+             }
+         });
+     }
+
+	 function calcularDiaProximaCitaUbicacion(idUbicacion) {
+		 document.getElementById('modal').style.display='block';
+		 var target = document.getElementById('spinnerContainer');
+		 var spinner = new Spinner(opts).spin(target);
+         $.ajax({
+             type: "POST",
+             url: "/calcularDiaProximaCita.do",
+             data: "idUbicacion=" + idUbicacion,
+             success: function(response){
+                 var idCalcular = "calcularUbicacion"+idUbicacion;
+                 document.getElementById(idCalcular).style.display = 'none';
+                 var idFecha = "fechaUbicacion"+idUbicacion;
+                 response = response.replace("null", "");                 
+				 if (!response.includes("No hay disponibles")){
+                	 if (screen.width > 512){
+	                     var idSeleccionar = "seleccionarUbicacion"+idUbicacion;
+	                	 document.getElementById(idSeleccionar).style.display = 'inline';
+	                	 document.getElementById(idFecha).innerHTML = response;
+	                     var idBotonSeleccionar = "idBotonSeleccionarUbicacion"+idUbicacion;
+	                	 document.getElementById(idBotonSeleccionar).href = "/solicitudCitaPaso3.do?idUbicacion=" + idUbicacion + "&dia=" + response;
+                	 } else {
+                		 var idFechaMovil = "fechaMovilUbicacion"+idUbicacion;
+ 		                 var idBotonFechaMovil = "idBotonFechaMovilUbicacion"+idUbicacion;
+ 		                 var idFechaDiv = "fechaUbicacionDiv"+idUbicacion;
+ 	                	 document.getElementById(idFechaMovil).style.display = 'inline';
+ 	                	 document.getElementById(idFechaDiv).style.display = 'inline';
+ 	                	 document.getElementById(idFechaDiv).innerHTML = response;
+ 	                	 document.getElementById(idBotonFechaMovil).href = "/solicitudCitaPaso3.do?idUbicacion=" + idUbicacion + "&dia=" + response;
+                   	 }
+                 } else {
+                	 document.getElementById(idFecha).innerHTML = response;
+  				 }
+		         spinner.stop();
+		         document.getElementById('modal').style.display='none';
+             },
+             error: function(e){
+            	 console.log(e);
+		         spinner.stop();
+		         document.getElementById('modal').style.display='none';
+             }
+         });
+     }
+     
+	function enviarCargando(formulario){
+		document.getElementById('modal').style.display='block';
+		var target = document.getElementById('spinnerContainer');
+		var spinner = new Spinner(opts).spin(target);
+		
+		document.getElementById(formulario).submit();
+	}
+	 
+</script>
+
+  <div class="cuerpo">
+  		<div id="modal">	
+	 		<div id="spinnerContainer" class="spinner"></div> 		
+		</div>
+        <div class="pasos">
+		<ul class="menu" id="menu1">
+       	   <li><a href="/accesoSolicitudCitaPaso1.do" id="tablink1" onclick="setTabCookie(0);" class="activo"><span>Solicitar Cita</span></a></li>
+           <li><a href="/accesoSolicitudCitaPaso1.do" id="tablink2" onclick="setTabCookie(1);"><span id="texto2">Anular Cita / Solicitud de Duplicado</span></a></li>
+           <li><a href="/accesoSolicitudCitaPaso1.do" id="tablink3" onclick="setTabCookie(2);"><span id="texto3">Consultar Cita</span></a></li>	               
+           <li class="ultimo"><a href="/accesoSolicitudCitaPaso1.do" id="tablink4" onclick="setTabCookie(3);"><span>Modificar Cita / Solicitud de Duplicado</span></a></li>
+ 		</ul>
+	    </div>
+        
+        <div class="top_cuerpo txt_lateral seleccion">
+        	<h2>Seleccione la Estaci&oacute;n:</h2>   		
+            <p>Puede usar los campos de b&uacute;squeda para seleccionar una estaci&oacute;n determinada indicando el nombre o las estaciones m&aacute;s cercanas a su c&oacute;digo postal introduciendo este dato en el campo correspondiente.</p>
+        </div>
+        	
+		
+		
+		
+				
+        
+        	
+        	
+        		
+        	
+        
+        
+        
+        <div class="contenido">
+        	<div class="seccion">
+        		<form name="citaPaso3Form" id="formulario" method="post" action="/accesoSolicitudCitaPaso3.do" class="formulario paso2"><div><input type="hidden" name="org.apache.struts.taglib.html.TOKEN" value="00000000000000000000000000000000"></div>	
+	                <div class="formulario busqueda">
+	                    <h3>Buscar una Estaci&oacute;n</h3>
+		                <label for="nombre">Nombre estaci&oacute;n:<input type="text" id="nombre" name="nombre" class="derecha"/></label>
+		                <label for="idProvincia">Provincia: 
+		                		<select name="idProvincia"><option value="-1">Todas</option>
+									<option value="1">ALMERÍA</option>
+<option value="2">CÁDIZ</option>
+<option value="3">CÓRDOBA</option>
+<option value="4">GRANADA</option>
+<option value="5">HUELVA</option>
+<option value="6">JAÉN</option>
+<option value="7">MÁLAGA</option>
+<option value="8" selected="selected">SEVILLA</option></select>
+		                </label>
+		                <label for="codigoPostal">Su c&oacute;digo postal: <input type="text" name="codigoPostal" value=""> </label>
+	                    <input type="submit" value="Buscar" onclick="enviarCargando('formulario');" class="derecha" style="margin-top: 20px;"/>
+	                </div>
+                </form>
+            </div>
+			
+            <div class="listado" id="capalistado">
+            	
+<table cellspacing="0" id="estacion" class="listado" cellpadding="5">
+<caption>Estaciones FIJAS</caption>
+<thead>
+<tr>
+<th class="sortable sorted order1">
+<a href=".//accesoSolicitudCitaPaso3.do?idProvincia=8&amp;codigoPostal=&amp;d-4005866-o=1&amp;d-4005866-p=1&amp;org.apache.struts.taglib.html.TOKEN=00000000000000000000000000000000&amp;d-4005866-s=0&amp;nombre=">Nombre</a></th>
+<th class="listado_columna sortable">
+<a href=".//accesoSolicitudCitaPaso3.do?idProvincia=8&amp;codigoPostal=&amp;d-4005866-o=2&amp;d-4005866-p=1&amp;org.apache.struts.taglib.html.TOKEN=00000000000000000000000000000000&amp;d-4005866-s=1&amp;nombre=">D&iacute;a de Cita m&aacute;s Pr&oacute;ximo</a></th>
+<th class="limpia"></th></tr></thead>
+<tbody>
+<tr class="odd">
+<td>
+                        
+                                
+                                
+									ITV ALCALÁ DE GUADAIRA
+                                
+                        
+					</td>
+<td>
+						<input type="button" name="calcular" value="calcular" onclick="calcularDiaProximaCitaEstacion(7)" id="calcular7" class="acceder">
+						<div id="fecha7">
+						</div>
+						<div id="fechaMovil7" style="display:none">
+							<a href="/.do" id="idBotonFechaMovil7" onclick="enviarCargando('formulario');"><div id="fechaDiv7"></div></a>
+						</div>
+					</td>
+<td class="limpia">
+						<div style="display:none" id="seleccionar7">
+							<a href="/.do" id="idBotonSeleccionar7" class="acceder" onclick="enviarCargando('formulario');">seleccionar</a>
+						</div>
+					</td></tr>
+<tr class="even">
+<td>
+                        
+                                
+                                
+									ITV CARMONA
+                                
+                        
+					</td>
+<td>
+						<input type="button" name="calcular" value="calcular" onclick="calcularDiaProximaCitaEstacion(10)" id="calcular10" class="acceder">
+						<div id="fecha10">
+						</div>
+						<div id="fechaMovil10" style="display:none">
+							<a href="/.do" id="idBotonFechaMovil10" onclick="enviarCargando('formulario');"><div id="fechaDiv10"></div></a>
+						</div>
+					</td>
+<td class="limpia">
+						<div style="display:none" id="seleccionar10">
+							<a href="/.do" id="idBotonSeleccionar10" class="acceder" onclick="enviarCargando('formulario');">seleccionar</a>
+						</div>
+					</td></tr>
+<tr class="odd">
+<td>
+                        
+                                
+                                
+									ITV CAZALLA DE LA SIERRA
+                                
+                        
+					</td>
+<td>
+						<input type="button" name="calcular" value="calcular" onclick="calcularDiaProximaCitaEstacion(6)" id="calcular6" class="acceder">
+						<div id="fecha6">
+						</div>
+						<div id="fechaMovil6" style="display:none">
+							<a href="/.do" id="idBotonFechaMovil6" onclick="enviarCargando('formulario');"><div id="fechaDiv6"></div></a>
+						</div>
+					</td>
+<td class="limpia">
+						<div style="display:none" id="seleccionar6">
+							<a href="/.do" id="idBotonSeleccionar6" class="acceder" onclick="enviarCargando('formulario');">seleccionar</a>
+						</div>
+					</td></tr>
+<tr class="even">
+<td>
+                        
+                                
+                                
+									ITV ÉCIJA
+                                
+                        
+					</td>
+<td>
+						<input type="button" name="calcular" value="calcular" onclick="calcularDiaProximaCitaEstacion(8)" id="calcular8" class="acceder">
+						<div id="fecha8">
+						</div>
+						<div id="fechaMovil8" style="display:none">
+							<a href="/.do" id="idBotonFechaMovil8" onclick="enviarCargando('formulario');"><div id="fechaDiv8"></div></a>
+						</div>
+					</td>
+<td class="limpia">
+						<div style="display:none" id="seleccionar8">
+							<a href="/.do" id="idBotonSeleccionar8" class="acceder" onclick="enviarCargando('formulario');">seleccionar</a>
+						</div>
+					</td></tr>
+<tr class="odd">
+<td>
+                        
+                                
+                                
+									ITV GELVES
+                                
+                        
+					</td>
+<td>
+						<input type="button" name="calcular" value="calcular" onclick="calcularDiaProximaCitaEstacion(4)" id="calcular4" class="acceder">
+						<div id="fecha4">
+						</div>
+						<div id="fechaMovil4" style="display:none">
+							<a href="/.do" id="idBotonFechaMovil4" onclick="enviarCargando('formulario');"><div id="fechaDiv4"></div></a>
+						</div>
+					</td>
+<td class="limpia">
+						<div style="display:none" id="seleccionar4">
+							<a href="/.do" id="idBotonSeleccionar4" class="acceder" onclick="enviarCargando('formulario');">seleccionar</a>
+						</div>
+					</td></tr>
+<tr class="even">
+<td>
+                        
+                                
+                                
+									ITV LA RINCONADA
+                                
+                        
+					</td>
+<td>
+						<input type="button" name="calcular" value="calcular" onclick="calcularDiaProximaCitaEstacion(3)" id="calcular3" class="acceder">
+						<div id="fecha3">
+						</div>
+						<div id="fechaMovil3" style="display:none">
+							<a href="/.do" id="idBotonFechaMovil3" onclick="enviarCargando('formulario');"><div id="fechaDiv3"></div></a>
+						</div>
+					</td>
+<td class="limpia">
+						<div style="display:none" id="seleccionar3">
+							<a href="/.do" id="idBotonSeleccionar3" class="acceder" onclick="enviarCargando('formulario');">seleccionar</a>
+						</div>
+					</td></tr>
+<tr class="odd">
+<td>
+                        
+                                
+                                
+									ITV LEBRIJA
+                                
+                        
+					</td>
+<td>
+						<input type="button" name="calcular" value="calcular" onclick="calcularDiaProximaCitaEstacion(210)" id="calcular210" class="acceder">
+						<div id="fecha210">
+						</div>
+						<div id="fechaMovil210" style="display:none">
+							<a href="/.do" id="idBotonFechaMovil210" onclick="enviarCargando('formulario');"><div id="fechaDiv210"></div></a>
+						</div>
+					</td>
+<td class="limpia">
+						<div style="display:none" id="seleccionar210">
+							<a href="/.do" id="idBotonSeleccionar210" class="acceder" onclick="enviarCargando('formulario');">seleccionar</a>
+						</div>
+					</td></tr>
+<tr class="even">
+<td>
+                        
+                                
+                                
+									ITV MORÓN DE LA FRONTERA
+                                
+                        
+					</td>
+<td>
+						<input type="button" name="calcular" value="calcular" onclick="calcularDiaProximaCitaEstacion(286)" id="calcular286" class="acceder">
+						<div id="fecha286">
+						</div>
+						<div id="fechaMovil286" style="display:none">
+							<a href="/.do" id="idBotonFechaMovil286" onclick="enviarCargando('formulario');"><div id="fechaDiv286"></div></a>
+						</div>
+					</td>
+<td class="limpia">
+						<div style="display:none" id="seleccionar286">
+							<a href="/.do" id="idBotonSeleccionar286" class="acceder" onclick="enviarCargando('formulario');">seleccionar</a>
+						</div>
+					</td></tr>
+<tr class="odd">
+<td>
+                        
+                                
+                                
+									ITV OSUNA
+                                
+                        
+					</td>
+<td>
+						<input type="button" name="calcular" value="calcular" onclick="calcularDiaProximaCitaEstacion(5)" id="calcular5" class="acceder">
+						<div id="fecha5">
+						</div>
+						<div id="fechaMovil5" style="display:none">
+							<a href="/.do" id="idBotonFechaMovil5" onclick="enviarCargando('formulario');"><div id="fechaDiv5"></div></a>
+						</div>
+					</td>
+<td class="limpia">
+						<div style="display:none" id="seleccionar5">
+							<a href="/.do" id="idBotonSeleccionar5" class="acceder" onclick="enviarCargando('formulario');">seleccionar</a>
+						</div>
+					</td></tr>
+<tr class="even">
+<td>
+                        
+                                
+                                
+									ITV SANLÚCAR LA MAYOR
+                                
+                        
+					</td>
+<td>
+						<input type="button" name="calcular" value="calcular" onclick="calcularDiaProximaCitaEstacion(411)" id="calcular411" class="acceder">
+						<div id="fecha411">
+						</div>
+						<div id="fechaMovil411" style="display:none">
+							<a href="/.do" id="idBotonFechaMovil411" onclick="enviarCargando('formulario');"><div id="fechaDiv411"></div></a>
+						</div>
+					</td>
+<td class="limpia">
+						<div style="display:none" id="seleccionar411">
+							<a href="/.do" id="idBotonSeleccionar411" class="acceder" onclick="enviarCargando('formulario');">seleccionar</a>
+						</div>
+					</td></tr></tbody></table><div class="nav_listado"><a href=".//accesoSolicitudCitaPaso3.do?d-4005866-p=2&amp;idProvincia=8&amp;org.apache.struts.taglib.html.TOKEN=00000000000000000000000000000000&amp;codigoPostal=&amp;nombre=" class="siguiente"><span>Siguiente</span></a>P&aacute;gina 1 de 2</div>
+			</div>
+			
+            <div class="listado" id="capalistado2">				
+				
+				<div class="botonera" style="position: relative; bottom: 0px;">
+                	
+					
+						<input type="button" name="Volver" value="Volver" onclick="volver();" class="boton izq">
+					
+            	</div>
+			</div>
+        </div>
+    </div>
+							
+								
+					
+
+
+		
+<div class="pie">
+	
+        <p class="columnas clearfix">
+			<span class="columna"><span class="columna"><span style="font-size:8.5pt;
+font-family:&quot;Calibri&quot;,&quot;sans-serif&quot;;mso-fareast-font-family:Calibri;mso-fareast-theme-font:
+minor-latin;mso-ansi-language:ES;mso-fareast-language:EN-US;mso-bidi-language:
+AR-SA">En virtud de lo establecido en el Reglamento(UE) 2016/679 del Parlamento
+Europeo y del Consejo del&nbsp; 27 de abril de 2016, relativo a la protección
+de las personas físicas en lo que respecta al tratamiento de los datos
+personales y a la libre circulación de estos datos y por el que se deroga la
+Directiva 95/46/CE, así como de la&nbsp; Ley Orgánica 3/2018, de 5 de
+diciembre, de Protección de Datos Personales y garantía de los derechos
+digitales, le informamos que: a) El
+responsable del tratamiento de sus datos personales es VERIFICACIONES
+INDUSTRIALES DE ANDALUCÍA S.A. (VEIASA), cuya dirección es C/ Albert Einstein,
+nº 2, Edificio VEIASA, C.P. 41092 de Sevilla. b) Podrá contactar con el
+responsable de Protección de Datos en la dirección <a href="mailto:dpd-veiasa@veiasa.es">dpd-veiasa@veiasa.es</a>. c) Los datos
+personales que nos proporcionan los usuarios de la Inspección Técnica de
+Vehículos (ITV), se utilizarán exclusivamente por VEIASA con el fin de gestionar
+la prestación del servicio de ITV en cumplimiento de la normativa técnica
+especifica que resulta de aplicación al mismo así como la cita previa de la
+inspección técnica de su vehículo. d) Este servicio es prestado por VEIASA en
+ejercicio de las facultades que le han sido conferidas para la inspección
+técnica de vehículos, ejecutando un contrato de prestación de servicio de ITV
+con las personas usuarias. e) Puede usted ejercer sus derechos de acceso,
+rectificación, supresión, portabilidad de sus datos, y la limitación u
+oposición a su tratamiento, mediante escrito remitido por correo postal con la
+referencia "Protección de Datos" a la dirección C/ Albert Einstein,
+nº 2, Edificio VEIASA, C.P. 41092 de Sevilla, o al correo electrónico <a href="mailto:dpd-veiasa@veiasa.es">dpd-veiasa@veiasa.es</a>. f) Para mayor
+información acerca de nuestra Política de Privacidad pulse en el siguiente
+enlace <a href="https://www.veiasa.es/aviso_legal" target="_blank">https://www.veiasa.es/aviso_legal</a>.<br/><br/><br/></span></span>
+	    </p>
+</span>
+	    </p>
+        <p class="direccion">© Verificaciones Industriales de Andalucía, S.A. (VEIASA) | C/ Albert Einstein, 2. 41092 Sevilla | Teléfono de Atención al Cliente: 955 54 89 55  |  <br><font color="#3984c6" style=""><b>Teléfono de reserva de cita: 959 99 99 99 </b></font><br><p>
+		<p class="enlaces_pie"><a href="http://www.veiasa.es/aviso_legal" target="_blank">Aviso Legal</a>   <a href="https://www.veiasa.es/la-empresa/quienes-somos/reconocimientos" target="_blank">Acreditaciones ENAC</a>   <a href="https://www.w3.org/WAI/WCAG1AA-Conformance" target="_blank"><img src="https://www.w3.org/WAI/wcag1AA" style="width: 88px;"></a></p>        
+	    <p class="enlaces_pie_movil"><a href="https://www.veiasa.es/aviso_legal" class="aviso_legal" onclick="window.open(this.href); return false;">Aviso Legal</a><a href="https://www.veiasa.es/la_empresa/reconocimientos" class="aviso_legal" onclick="window.open(this.href); return false;"><span>Acreditaciones ENAC</span></a></p>
+	
+</div>
+				
+		
+
+</div>
+
+</body>
+</html>

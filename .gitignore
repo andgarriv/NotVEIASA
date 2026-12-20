@@ -1,0 +1,34 @@
+# --- Dependencias (se reinstalan con `npm install`) ---
+node_modules/
+
+# --- Compilación ---
+# Frontend compilado por Vite
+dist/
+# Rust/Tauri: binarios y caché de compilación
+src-tauri/target/
+# Esquemas que Tauri regenera al compilar
+src-tauri/gen/
+# El .exe portable que genera build.ps1: se adjunta a las releases de GitHub, no al código
+/release/
+
+# --- Datos personales y de pruebas (nunca al repositorio) ---
+# Salidas de la herramienta de reconocimiento si se apuntan dentro del proyecto
+itv-recon/
+recon-out/
+# Configuración, estado y páginas de depuración si se prueban dentro del proyecto
+config.json
+state.db
+state.db-*
+debug/
+*.log
+.env
+.env.*
+
+# --- Editores y sistema ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+Thumbs.db
+Desktop.ini
+.DS_Store

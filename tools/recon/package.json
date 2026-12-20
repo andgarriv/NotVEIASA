@@ -1,0 +1,9 @@
+{
+  "name": "itv-recon",
+  "private": true,
+  "description": "Herramienta de desarrollo para reconocer el flujo de itvcita.com. NO forma parte de la app.",
+  "type": "module",
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}
