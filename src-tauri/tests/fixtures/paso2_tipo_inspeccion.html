@@ -1,0 +1,567 @@
+
+
+	
+	
+	
+	
+
+
+
+
+
+
+
+
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta http-equiv="Pragma" content="no-cache">
+<title>--- ITV VEIASA ---</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link href='/estilos/estilos_web.css' rel="stylesheet" type="text/css">
+
+<link rel="shortcut icon" href="/favicon.ico" type="image/vnd.microsoft.icon">
+<link rel="icon" href="/favicon.ico" type="image/vnd.microsoft.icon">
+
+<script src="js/jquery-3.7.1.min.js" type="text/javascript"></script>
+<script src="js/jquery-ui-1.14.2.min.js" type="text/javascript"></script>
+<script src="js/js.cookie.min.js" type="text/javascript" ></script>
+<script src="js/cufon-yui.js" type="text/javascript"></script>
+<script src="js/Vitesse_325.font.js" type="text/javascript"></script>
+<script src="js/VitesseMedium_350.font.js" type="text/javascript"></script>
+<script src="js/VitesseSansBold_400.font.js" type="text/javascript"></script>
+<script src="js/VitesseSansBook_325.font.js" type="text/javascript"></script>
+<script src="js/scripts.js" type="text/javascript"></script>
+<link rel="stylesheet" href="/estilos/responsive.css" type="text/css" />
+
+</head>
+
+<body>
+<div class="contenedor">
+
+
+
+		
+
+
+<script type="text/javascript">
+  
+
+//Devuelve el valor de la pestaña guardada en la cookie
+function getTabCookie(){
+ return Cookies.get("itv-citas-tab");
+}
+
+//Guarda la pestaña actual en una cookie
+function setTabCookie(tab){
+ Cookies.set("itv-citas-tab", tab);
+}
+
+    
+	
+	function cambiarClasesPestanyas(seleccionada) {
+		if( seleccionada == 0 ) {
+			document.getElementById('tablink1').className = "solicitar activo";
+			document.getElementById('tablink2').className = "anular";
+			document.getElementById('tablink3').className = "consultar";
+		} else if(seleccionada == 1) {
+			document.getElementById('tablink1').className = "solicitar";
+			document.getElementById('tablink2').className = "anular activo";
+			document.getElementById('tablink3').className = "consultar";
+		} else if(seleccionada == 2) {
+			document.getElementById('tablink1').className = "solicitar";
+			document.getElementById('tablink2').className = "anular";
+			document.getElementById('tablink3').className = "consultar activo";
+		}
+	}
+</script>
+
+<script type="text/javascript">
+
+	function redirigeInicio(){ 
+		
+		// Para comprobar si un elemento existe en la pagina con jQuery hay que usar la funcion length
+		// ya que jQuery siempre devuelve un objeto, pero si length es 0, no existe  if($('#someDiv').length ){...}
+		if($("#formulario").length || $("#formulario2").length || $("#formularioAcceso").length || $("#formularioAlta").length) {
+			if(confirm("Los datos que haya a\u00f1adido hasta el momento ser\u00e1n eliminados, \u00bfest\u00e1 seguro que quiere reiniciar el proceso?")){
+				// Tras redirigir, ir a la primera pestanya
+				setTabCookie(0);
+				
+				if(document.getElementById('formulario') != null){
+					document.getElementById('formulario').action="/accesoSolicitudCitaPaso1.do";
+					document.getElementById('formulario').submit();
+				}else if(document.getElementById('formulario2')){
+					document.getElementById('formulario2').action="/accesoSolicitudCitaPaso1.do";
+					document.getElementById('formulario2').submit();
+				}else if(document.getElementById('formularioAcceso')){
+					document.getElementById('formularioAcceso').action="/accesoSolicitudCitaPaso1.do";
+					document.getElementById('formularioAcceso').submit();
+				}else if(document.getElementById('formularioAlta')){
+					document.getElementById('formularioAlta').action="/accesoSolicitudCitaPaso1.do";
+					document.getElementById('formularioAlta').submit();
+				}
+			}
+		} else {
+			// Tras redirigir, ir a la primera pestanya
+			setTabCookie(0);
+
+			window.location = '/accesoSolicitudCitaPaso1.do';
+		}
+		
+	}
+</script>
+
+
+<div class="cabecera">
+		
+		
+			<a href="#" onclick="redirigeInicio();"  class="logo"><span>Verificaciones Industriales de Andaluc&iacute;a, S.A. - Consejer&iacute;a de Hacienda, Industria y Energ&iacute;a</span></a>
+		
+
+        <ul class="enlaces_cabecera clearfix">
+        	<li><a href="http://www.veiasa.es/la_empresa/que_es_veiasa">La Empresa</a></li>
+            <li class="activo"><a href="http://www.veiasa.es/itv/servicios_itv">ITV</a></li>
+            <li><a href="http://www.veiasa.es/metrologia/equipos_medida_y_control">Metrolog&iacute;a</a></li>
+            <li><a href="http://www.veiasa.es/contacto" class="contacto" >Formulario de Contacto</a></li>
+            <li><a href="http://www.juntadeandalucia.es/contratacion/ProfileContractor.action?pkCegr=719996&profileId=CEIC031&code=CEIC031" class="contratante">Perfil del contratante</a></li>
+        </ul>
+</div>
+		
+
+		
+
+	
+	
+	<div class="superior">
+		<h1>Cita Previa</h1>
+	</div>
+	
+
+
+
+
+
+<script src="js/spin.min.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+	function volver(){ 
+
+		document.getElementById('formulario2').action="/accesoSolicitudCitaPaso4.do?volverAPaso4Tipo=true";
+		document.getElementById('formulario2').submit();
+
+	}
+	
+	function muestraMensaje(){ 
+		alert('ATENCI\u00D3N: Es posible que se modifiquen los datos de la cita propuesta inicialmente.');
+		enviarCargando('formulario2');
+	}
+
+	function mostrarOpcionesRemolque() {
+		if(document.getElementById('remolque').value == 'false'){
+			try {
+				if(document.getElementById('conjunto').checked){
+				  	habilitarElementoPorId('matriculaRemolque');
+				  	habilitarElementoPorId('idInspeccionRemolque');
+				  	habilitarElementoPorId('tipoInspeccionRem');
+				  	document.getElementById('matriculaRemolqueDiv').style.display = 'table-row';
+				  	mostrarNoPeriodicasRem();
+			  	}else{
+				  	deshabilitarElementoPorId('matriculaRemolque');
+				  	deshabilitarElementoPorId('idInspeccionRemolque');
+				  	deshabilitarElementoPorId('tipoInspeccionRem');
+				  	document.getElementById('matriculaRemolqueDiv').style.display = 'none';
+				  	document.getElementById('noPeriodicaRem').style.display = 'none';
+			  	}
+			} catch (error) {
+				//Do nothing
+			}
+		}
+	}
+
+
+	function mostrarOpcionesVehiculo() {
+		if(document.getElementById('remolque').value == 'true'){
+			if(document.getElementById('conjunto').checked){
+			  	habilitarElementoPorId('idInspeccion');
+			  	habilitarElementoPorId('matricula2');
+			  	habilitarElementoPorId('tipoInspeccionVeh');
+				document.getElementById('matriculaCabezaDiv').style.display = 'table-row';
+				mostrarNoPeriodicasVeh();
+		  	}else{
+			  	deshabilitarElementoPorId('idInspeccion');
+			  	deshabilitarElementoPorId('matricula2');
+			  	deshabilitarElementoPorId('tipoInspeccionVeh');
+				document.getElementById('matriculaCabezaDiv').style.display = 'none';
+				document.getElementById('noPeriodicaVeh').style.display = 'none';
+		  	}
+		}
+	}
+
+	function pasarMayusculas(campo) {
+		var aMayus = document.getElementById(campo).value;
+		aMayus = aMayus.toUpperCase();
+		document.getElementById(campo).value = aMayus;
+	}
+
+	function pasarMayusculasMat(campo) {
+		var aMayus = document.getElementById(campo).value;
+		aMayus = aMayus.toUpperCase();
+		document.getElementById(campo).value = aMayus;
+		document.getElementById('matricula').value = aMayus;
+	}	
+
+	function mostrarNoPeriodicasVeh(){
+		if(document.getElementById('tipoInspeccionVeh').value == 'noperiodica'){
+			document.getElementById('noPeriodicaVeh').style.display = 'table-row';
+		  	habilitarElementoPorId('idInspeccion');
+		}else{
+			document.getElementById('noPeriodicaVeh').style.display = 'none';
+			deshabilitarElementoPorId('idInspeccion');
+		}
+		
+		//mostrar popup
+	    var select = document.getElementById("tipoInspeccionVeh");
+	    var valorSeleccionado = select.value;
+
+	    if (isNaN(valorSeleccionado)) {
+	        return;
+	    }
+		
+
+
+	    var mapaTaximetro = {
+	        
+	            "163": true,
+	        
+	            "143": true,
+	        
+	            "144": true
+	        
+	    };
+
+	    if (mapaTaximetro[valorSeleccionado]) {
+	        mostrarPopup();
+	    }
+
+
+	}
+
+	function mostrarPopup() {
+		var mensajeTaxi = '<div><span style="font-size: 16px;"><strong>AVISO:</strong></span></div><div>&nbsp;</div><div><p class="MsoNormal"><span style="font-size:12.0pt;mso-fareast-language:EN-US">Si su taxi es un <strong>Dacia Jogger, Dacia Bigster, Renault Symbioz, Renault Espace o Tesla</strong>, solicite su cita en las ITV de <strong>Sevilla, Málaga, Granada, Córdoba o Jerez de la Frontera</strong>, ya que son las estaciones ITV que disponen del sistema de verificación por GPS necesario para estos modelos.<o:p></o:p></span></p><p class="MsoNormal"><span style="font-size:12.0pt;mso-fareast-language:EN-US">Gracias.</span></p></div>'; 
+		if (mensajeTaxi !== "") {
+			$("#cuerpo").addClass("disabledbutton");
+			$("#dialogTaxi").dialog({
+		        width:'auto',
+		        closeOnEscape: false,
+		        open: function(event, ui) {
+		            $(".ui-dialog-titlebar-close", ui.dialog | ui).hide();
+		        },
+				buttons: [
+			        {
+			            text: "Entendido",
+			            click: function() {
+			            	$(".ui-dialog-titlebar-close").show();
+			                $( this ).dialog( "close" );
+			    			$("#cuerpo").removeClass("disabledbutton");
+			            }
+			        }
+			    ]
+			});
+		}
+	}
+	
+	
+	function mostrarNoPeriodicasRem(){
+		if(document.getElementById('tipoInspeccionRem').value == 'noperiodica'){
+			document.getElementById('noPeriodicaRem').style.display = 'table-row';
+			habilitarElementoPorId('idInspeccionRemolque');
+		}else{
+			document.getElementById('noPeriodicaRem').style.display = 'none';
+			deshabilitarElementoPorId('idInspeccionRemolque');
+		}
+	}
+
+	window.onload = function() {
+		mostrarOpcionesVehiculo();
+		mostrarOpcionesRemolque();
+	};
+
+	function habilitarElementoPorId(elementoId) {
+		document.getElementById(elementoId).disabled = false;
+		document.getElementById(elementoId).removeAttribute("disabled");
+	}
+	
+	function deshabilitarElementoPorId(elementoId) {
+		document.getElementById(elementoId).disabled = true;
+		document.getElementById(elementoId).setAttribute("disabled", "disabled");
+	}
+
+	var opts = {
+			  lines: 13 // The number of lines to draw
+			, length: 28 // The length of each line
+			, width: 14 // The line thickness
+			, radius: 42 // The radius of the inner circle
+			, scale: 1 // Scales overall size of the spinner
+			, corners: 1 // Corner roundness (0..1)
+			, color: '#000' // #rgb or #rrggbb or array of colors
+			, opacity: 0.25 // Opacity of the lines
+			, rotate: 0 // The rotation offset
+			, direction: 1 // 1: clockwise, -1: counterclockwise
+			, speed: 1 // Rounds per second
+			, trail: 60 // Afterglow percentage
+			, fps: 20 // Frames per second when using setTimeout() as a fallback for CSS
+			, zIndex: 2e9 // The z-index (defaults to 2000000000)
+			, className: 'spinner' // The CSS class to assign to the spinner
+			, top: '50%' // Top position relative to parent
+			, left: '50%' // Left position relative to parent
+			, shadow: false // Whether to render a shadow
+			, hwaccel: false // Whether to use hardware acceleration
+			, position: 'absolute' // Element positioning
+		}
+	
+	function enviarCargando(formulario){
+		document.getElementById('modal').style.display='block';
+		var target = document.getElementById('spinnerContainer');
+		var spinner = new Spinner(opts).spin(target);
+		
+		document.getElementById(formulario).submit();
+	}
+</script>
+<body>
+<div class="formulario" id="dialogTaxi" title="Aviso:" style="display:none">
+    <div><span style="font-size: 16px;"><strong>AVISO:</strong></span></div><div>&nbsp;</div><div><p class="MsoNormal"><span style="font-size:12.0pt;mso-fareast-language:EN-US">Si su taxi es un <strong>Dacia Jogger, Dacia Bigster, Renault Symbioz, Renault Espace o Tesla</strong>, solicite su cita en las ITV de <strong>Sevilla, Málaga, Granada, Córdoba o Jerez de la Frontera</strong>, ya que son las estaciones ITV que disponen del sistema de verificación por GPS necesario para estos modelos.<o:p></o:p></span></p><p class="MsoNormal"><span style="font-size:12.0pt;mso-fareast-language:EN-US">Gracias.</span></p></div>
+</div>
+    <div class="cuerpo">
+    	<div id="modal">	
+	 		<div id="spinnerContainer" class="spinner"></div> 		
+		</div>
+       <div class="pasos">
+		<ul class="menu" id="menu1">
+       	   <li><a href="/accesoSolicitudCitaPaso1.do" id="tablink1" onclick="setTabCookie(0);" class="activo"><span>Solicitar Cita</span></a></li>
+           <li><a href="/accesoSolicitudCitaPaso1.do" id="tablink2" onclick="setTabCookie(1);"><span id="texto2">Anular Cita / Solicitud de Duplicado</span></a></li>
+           <li><a href="/accesoSolicitudCitaPaso1.do" id="tablink3" onclick="setTabCookie(2);"><span id="texto3">Consultar Cita</span></a></li>	               
+           <li class="ultimo"><a href="/accesoSolicitudCitaPaso1.do" id="tablink4" onclick="setTabCookie(3);"><span>Modificar Cita / Solicitud de Duplicado</span></a></li>
+ 		</ul>
+	    </div>
+
+        <div class="top_cuerpo">
+	        
+	        <h2>Solicitar Cita</h2>
+	        
+	        
+            <p>Seleccione el tipo de inspecci&oacute;n del veh&iacute;culo para el que pide la cita.</p>
+           
+        </div>
+        <div class="contenido">
+        	<form name="citaPaso2Form" id="formulario2" method="post" action="/solicitudCitaPaso2.do" class="formulario paso2"><div><input type="hidden" name="org.apache.struts.taglib.html.TOKEN" value="00000000000000000000000000000000"></div>
+					<input type="hidden" name="remolque" value="false" id="remolque">
+		            <input type="hidden" name="matricula" value="0000BBB" id="matricula">
+		            
+		            <div class="formulario">
+		                <div class="columnas seleccion completas clearfix">
+		                	<div  id="dialog1" title="M&aacute;s informaci&oacute;n">
+									Ind&iacute;quenos si la inspecci&oacute;n es peri&oacute;dica o no peri&oacute;dica. 
+									Se considera que una inspecci&oacute;n es peri&oacute;dica cuando reglamentariamente se tiene que realizar con una determinada frecuencia. 
+									Por ejemplo, a los cuatro a&ntilde;os desde su matriculaci&oacute;n y posteriormente cada dos a&ntilde;os, en el caso de los turismos. 
+									La fecha de caducidad de la inspecci&oacute;n peri&oacute;dica viene anotada en el reverso de la tarjeta ITV, excepto si nunca ha pasado inspecci&oacute;n. <br/> 
+									Se considera que una inspecci&oacute;n es no peri&oacute;dica cuando se realiza al veh&iacute;culo con car&aacute;cter extraordinario, 
+									a petici&oacute;n del titular del mismo o para cumplimentar un determinado requerimiento legal (A requerimiento de la autoridad, cambio de destino, duplicado de tarjeta ITV, por transferencia de propiedad, reformas y voluntarias)
+							</div>
+							<div  id="dialog2" title="M&aacute;s informaci&oacute;n">Ind&iacute;quenos el tipo de inspecci&oacute;n no peri&oacute;dica requerida.</div>
+		                
+			                <!-- VEHICULO -->
+			                
+			                    <div class="columna">
+			                        <p><label for="tipo_inspeccion" class="block">Tipo de inspecci&oacute;n del veh&iacute;culo: <a href="#" class="info" id="open-dialog1">[+ info]</a></label>
+			                        	
+			                        	
+											<select name="tipoInspeccionVeh" onchange="mostrarNoPeriodicasVeh();" id="tipoInspeccionVeh"><option value="periodica" selected="selected">Peri&oacute;dica</option>
+												<option value="noperiodica">No Peri&oacute;dica</option>
+												
+													
+														<option value="163">Verificación de taxímetro + inspección municipal (Ayuntamiento de Málaga)</option>
+													
+														<option value="143">Verificación del taxímetro</option>
+													
+														<option value="144">Verificación del taxímetro por cambio de vehículo</option>
+													
+												></select>
+										
+										
+			                        </p>
+			                       
+			                        
+								 		<div id="noPeriodicaVeh" style="display:none">
+											 <p>
+											 	<label for="tipoInspeccion" class="block">Tipo de inspecci&oacute;n <strong>no peri&oacute;dica:</strong> <a href="#" class="info" id="open-dialog2">[+ info]</a></label>
+					                            <select name="idInspeccion" disabled="disabled" id="idInspeccion" class="select_ancho"><option value="-1">Seleccione una opci&oacute;n</option>
+													
+													   
+													   
+														<option value="6">CAMBIO DE DESTINO</option>
+													   
+													
+													   
+													   
+														<option value="2">DUPLICADO DE TARJETA ITV</option>
+													   
+													
+													   
+													   
+														<option value="141">REFORMAS QUE NO REQUIEREN PROYECTO TECNICO</option>
+													   
+													
+													   
+													   
+														<option value="8">VOLUNTARIAS</option>
+													   
+													
+													
+													
+														<option value="0">Otras</option></select>
+				                            </p>
+										</div>
+									
+									
+									
+			                    </div>
+			                    <div class="columna ultima">
+			                        <p><label for="conjunto">Quiero pasar la inspecci&oacute;n con un <strong>remolque</strong>:
+											
+												 
+												 
+														<input type="checkbox" name="conjunto" id="conjunto" onclick="mostrarOpcionesRemolque();"/>
+												 
+											 
+										</label>	
+										<a href="#" class="info" id="open-dialog6">[+ info]</a>
+										<div  id="dialog6" title="M&aacute;s informaci&oacute;n">Marque esta opci&oacute;n si desea realizar la inspecci&oacute;n a un conjunto de veh&iacute;culos, es decir, a un veh&iacute;culo de motor con un remolque o un semirremolque acoplado.</div>
+									</p>
+			                        		
+								 		<div id="matriculaRemolqueDiv" style="display:none">
+								 			<p><label for="matriculaRemolque" class="block">Matr&iacute;cula del remolque: <input type="text" name="matriculaRemolque" maxlength="9" size="10" value="" onchange="pasarMayusculas('matriculaRemolque')" id="matriculaRemolque" class="corto"></label></p>
+											
+											<p><label for="tipoInspeccionRem" class="block">Tipo de inspecci&oacute;n <strong>del remolque:</strong><a href="#" class="info" id="open-dialog1a">[+ info]</a></label>
+												
+													<select name="tipoInspeccionRem" onchange="mostrarNoPeriodicasRem();" id="tipoInspeccionRem"><option value="periodica" selected="selected">Peri&oacute;dica</option>
+														<option value="noperiodica">No Peri&oacute;dica</option></select>
+												
+												
+											</p>
+										</div>
+									
+											
+									
+										<div id="noPeriodicaRem" style="display:none">
+											<p><label for="noPeriodicaRem" class="block">Tipo de inspecci&oacute;n <strong>no peri&oacute;dica remolque:</strong><a href="#" class="info" id="open-dialog2c">[+ info]</a>
+												
+													<select name="idInspeccionRemolque" disabled="disabled" id="idInspeccionRemolque" class="select_ancho"><option value="-1">Seleccione una opci&oacute;n</option>
+														
+														   
+														   
+															<option value="6">CAMBIO DE DESTINO</option>
+														   
+														
+														   
+														   
+															<option value="141">REFORMAS QUE NO REQUIEREN PROYECTO TECNICO</option>
+														   
+														
+														   
+														   
+															<option value="8">VOLUNTARIAS</option>
+														   
+														
+														
+														
+															<option value="0">Otras</option></select>
+												
+												
+												</label> 
+											</p>
+										</div>
+									
+									
+			                    </div>
+			                 
+			                <!--FIN VEHICULO -->
+			                <!-- REMOLQUE -->
+							    
+		                </div>
+		                <div class="botonera">
+		                	
+								<input type="submit" onclick="redirigeInicio()" value="Cancelar" class="izq" />
+		                		<input type="submit" onclick="enviarCargando('formulario2');" value="Siguiente" class="derecha" />
+							
+							
+		                </div>
+		                
+						
+						
+						
+						
+												
+						
+						
+						
+            		</div>
+            	</form>	
+        </div>
+    </div>
+</body>
+							
+								
+					
+
+
+		
+<div class="pie">
+	
+        <p class="columnas clearfix">
+			<span class="columna"><span class="columna"><span style="font-size:8.5pt;
+font-family:&quot;Calibri&quot;,&quot;sans-serif&quot;;mso-fareast-font-family:Calibri;mso-fareast-theme-font:
+minor-latin;mso-ansi-language:ES;mso-fareast-language:EN-US;mso-bidi-language:
+AR-SA">En virtud de lo establecido en el Reglamento(UE) 2016/679 del Parlamento
+Europeo y del Consejo del&nbsp; 27 de abril de 2016, relativo a la protección
+de las personas físicas en lo que respecta al tratamiento de los datos
+personales y a la libre circulación de estos datos y por el que se deroga la
+Directiva 95/46/CE, así como de la&nbsp; Ley Orgánica 3/2018, de 5 de
+diciembre, de Protección de Datos Personales y garantía de los derechos
+digitales, le informamos que: a) El
+responsable del tratamiento de sus datos personales es VERIFICACIONES
+INDUSTRIALES DE ANDALUCÍA S.A. (VEIASA), cuya dirección es C/ Albert Einstein,
+nº 2, Edificio VEIASA, C.P. 41092 de Sevilla. b) Podrá contactar con el
+responsable de Protección de Datos en la dirección <a href="mailto:dpd-veiasa@veiasa.es">dpd-veiasa@veiasa.es</a>. c) Los datos
+personales que nos proporcionan los usuarios de la Inspección Técnica de
+Vehículos (ITV), se utilizarán exclusivamente por VEIASA con el fin de gestionar
+la prestación del servicio de ITV en cumplimiento de la normativa técnica
+especifica que resulta de aplicación al mismo así como la cita previa de la
+inspección técnica de su vehículo. d) Este servicio es prestado por VEIASA en
+ejercicio de las facultades que le han sido conferidas para la inspección
+técnica de vehículos, ejecutando un contrato de prestación de servicio de ITV
+con las personas usuarias. e) Puede usted ejercer sus derechos de acceso,
+rectificación, supresión, portabilidad de sus datos, y la limitación u
+oposición a su tratamiento, mediante escrito remitido por correo postal con la
+referencia "Protección de Datos" a la dirección C/ Albert Einstein,
+nº 2, Edificio VEIASA, C.P. 41092 de Sevilla, o al correo electrónico <a href="mailto:dpd-veiasa@veiasa.es">dpd-veiasa@veiasa.es</a>. f) Para mayor
+información acerca de nuestra Política de Privacidad pulse en el siguiente
+enlace <a href="https://www.veiasa.es/aviso_legal" target="_blank">https://www.veiasa.es/aviso_legal</a>.<br/><br/><br/></span></span>
+	    </p>
+</span>
+	    </p>
+        <p class="direccion">© Verificaciones Industriales de Andalucía, S.A. (VEIASA) | C/ Albert Einstein, 2. 41092 Sevilla | Teléfono de Atención al Cliente: 955 54 89 55  |  <br><font color="#3984c6" style=""><b>Teléfono de reserva de cita: 959 99 99 99 </b></font><br><p>
+		<p class="enlaces_pie"><a href="http://www.veiasa.es/aviso_legal" target="_blank">Aviso Legal</a>   <a href="https://www.veiasa.es/la-empresa/quienes-somos/reconocimientos" target="_blank">Acreditaciones ENAC</a>   <a href="https://www.w3.org/WAI/WCAG1AA-Conformance" target="_blank"><img src="https://www.w3.org/WAI/wcag1AA" style="width: 88px;"></a></p>        
+	    <p class="enlaces_pie_movil"><a href="https://www.veiasa.es/aviso_legal" class="aviso_legal" onclick="window.open(this.href); return false;">Aviso Legal</a><a href="https://www.veiasa.es/la_empresa/reconocimientos" class="aviso_legal" onclick="window.open(this.href); return false;"><span>Acreditaciones ENAC</span></a></p>
+	
+</div>
+				
+		
+
+</div>
+
+</body>
+</html>

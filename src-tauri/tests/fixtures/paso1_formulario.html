@@ -1,0 +1,749 @@
+
+
+	
+	
+	
+	
+
+
+
+
+
+
+
+
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+
+<head>
+<title>--- ITV VEIASA ---</title>
+<meta name="application-name" content="VEIASA Solicitud de Citas vía Web" 
+        data-version="21.3.2" 
+    />
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta http-equiv="Pragma" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link href='/estilos/estilos_web.css' rel="stylesheet" type="text/css">
+<link href='/estilos/calendario.css' rel="stylesheet" type="text/css" />
+
+<link rel="shortcut icon" href="/favicon.ico" type="image/vnd.microsoft.icon">
+<link rel="icon" href="/favicon.ico" type="image/vnd.microsoft.icon">
+
+<script src="js/cufon-yui.js" type="text/javascript"></script>
+<script src="js/Vitesse_325.font.js" type="text/javascript"></script>
+<script src="js/VitesseMedium_350.font.js" type="text/javascript"></script>
+<script src="js/VitesseSansBold_400.font.js" type="text/javascript"></script>
+<script src="js/VitesseSansBook_325.font.js" type="text/javascript"></script>
+<script src="js/jquery-3.7.1.min.js" type="text/javascript"></script>
+<script src="js/jquery-ui-1.14.2.min.js" type="text/javascript" ></script>
+<script src="js/js.cookie.min.js" type="text/javascript" ></script>
+<script src="js/scripts.js" type="text/javascript"></script>
+<link rel="stylesheet" href="/estilos/responsive.css" type="text/css" />
+</head>
+
+<body>
+<div class="contenedor">
+
+
+
+		
+
+
+<script type="text/javascript">
+  
+
+//Devuelve el valor de la pestaña guardada en la cookie
+function getTabCookie(){
+ return Cookies.get("itv-citas-tab");
+}
+
+//Guarda la pestaña actual en una cookie
+function setTabCookie(tab){
+ Cookies.set("itv-citas-tab", tab);
+}
+
+    
+	
+	function cambiarClasesPestanyas(seleccionada) {
+		if( seleccionada == 0 ) {
+			document.getElementById('tablink1').className = "solicitar activo";
+			document.getElementById('tablink2').className = "anular";
+			document.getElementById('tablink3').className = "consultar";
+		} else if(seleccionada == 1) {
+			document.getElementById('tablink1').className = "solicitar";
+			document.getElementById('tablink2').className = "anular activo";
+			document.getElementById('tablink3').className = "consultar";
+		} else if(seleccionada == 2) {
+			document.getElementById('tablink1').className = "solicitar";
+			document.getElementById('tablink2').className = "anular";
+			document.getElementById('tablink3').className = "consultar activo";
+		}
+	}
+</script>
+
+<script type="text/javascript">
+
+	function redirigeInicio(){ 
+		
+		// Para comprobar si un elemento existe en la pagina con jQuery hay que usar la funcion length
+		// ya que jQuery siempre devuelve un objeto, pero si length es 0, no existe  if($('#someDiv').length ){...}
+		if($("#formulario").length || $("#formulario2").length || $("#formularioAcceso").length || $("#formularioAlta").length) {
+			if(confirm("Los datos que haya a\u00f1adido hasta el momento ser\u00e1n eliminados, \u00bfest\u00e1 seguro que quiere reiniciar el proceso?")){
+				// Tras redirigir, ir a la primera pestanya
+				setTabCookie(0);
+				
+				if(document.getElementById('formulario') != null){
+					document.getElementById('formulario').action="/accesoSolicitudCitaPaso1.do";
+					document.getElementById('formulario').submit();
+				}else if(document.getElementById('formulario2')){
+					document.getElementById('formulario2').action="/accesoSolicitudCitaPaso1.do";
+					document.getElementById('formulario2').submit();
+				}else if(document.getElementById('formularioAcceso')){
+					document.getElementById('formularioAcceso').action="/accesoSolicitudCitaPaso1.do";
+					document.getElementById('formularioAcceso').submit();
+				}else if(document.getElementById('formularioAlta')){
+					document.getElementById('formularioAlta').action="/accesoSolicitudCitaPaso1.do";
+					document.getElementById('formularioAlta').submit();
+				}
+			}
+		} else {
+			// Tras redirigir, ir a la primera pestanya
+			setTabCookie(0);
+
+			window.location = '/accesoSolicitudCitaPaso1.do';
+		}
+		
+	}
+</script>
+
+
+<div class="cabecera">
+		
+			<a href="http://www.veiasa.es"  class="logo"><span>Verificaciones Industriales de Andaluc&iacute;a, S.A. - Consejer&iacute;a de Hacienda, Industria y Energ&iacute;a</span></a>
+		
+		
+
+        <ul class="enlaces_cabecera clearfix">
+        	<li><a href="http://www.veiasa.es/la_empresa/que_es_veiasa">La Empresa</a></li>
+            <li class="activo"><a href="http://www.veiasa.es/itv/servicios_itv">ITV</a></li>
+            <li><a href="http://www.veiasa.es/metrologia/equipos_medida_y_control">Metrolog&iacute;a</a></li>
+            <li><a href="http://www.veiasa.es/contacto" class="contacto" >Formulario de Contacto</a></li>
+            <li><a href="http://www.juntadeandalucia.es/contratacion/ProfileContractor.action?pkCegr=719996&profileId=CEIC031&code=CEIC031" class="contratante">Perfil del contratante</a></li>
+        </ul>
+</div>
+		
+
+		
+
+	
+	
+	 <div class="superior portada">
+       	<h1>Cita Previa</h1>
+       	      	
+		<p>Aquí podrá obtener una cita previa para cualquier Estación ITV que gestione Veiasa. Para ello, podrá necesitar el permiso de circulación de su vehículo. Pulse en la leyenda <span class="imita_enlace">[+ info]</span> cada vez que tenga alguna duda sobre el dato a introducir y/o el formato en que debe hacerlo.</p>
+		
+	 </div>
+	
+
+
+
+
+
+
+
+<script src="js/spin.min.js" type="text/javascript"></script>
+<link rel="stylesheet" type="text/css" media="all" href="/js/calendar/calendar-itvWeb.css" title="win2k-cold-1" />
+ <style>
+ 	.disabledbutton {
+    	pointer-events: none;
+    	opacity: 0.4;
+	}
+
+	.formulario select { 
+		width: 60%;
+	}
+ </style>
+<script type="text/javascript">
+	function pasarMayusculas(campo) {
+		var aMayus = document.getElementById(campo).value;
+		aMayus = aMayus.toUpperCase();
+		document.getElementById(campo).value = aMayus;
+	}
+	
+	
+	 $(function() {
+		 var isMobile = {
+			 mobilecheck : function() {
+				return (/(android|bb\d+|meego).+mobile|avantgo|bada\/|blackberry|blazer|compal|elaine|fennec|hiptop|iemobile|ip(hone|od)|iris|kindle|lge |maemo|midp|mmp|netfront|opera m(ob|in)i|palm( os)?|phone|p(ixi|re)\/|plucker|pocket|psp|series(4|6)0|symbian|treo|up\.(browser|link)|vodafone|wap|windows (ce|phone)|xda|xiino|android|ipad|playbook|silk/i.test(navigator.userAgent||navigator.vendor||window.opera)||/1207|6310|6590|3gso|4thp|50[1-6]i|770s|802s|a wa|abac|ac(er|oo|s\-)|ai(ko|rn)|al(av|ca|co)|amoi|an(ex|ny|yw)|aptu|ar(ch|go)|as(te|us)|attw|au(di|\-m|r |s )|avan|be(ck|ll|nq)|bi(lb|rd)|bl(ac|az)|br(e|v)w|bumb|bw\-(n|u)|c55\/|capi|ccwa|cdm\-|cell|chtm|cldc|cmd\-|co(mp|nd)|craw|da(it|ll|ng)|dbte|dc\-s|devi|dica|dmob|do(c|p)o|ds(12|\-d)|el(49|ai)|em(l2|ul)|er(ic|k0)|esl8|ez([4-7]0|os|wa|ze)|fetc|fly(\-|_)|g1 u|g560|gene|gf\-5|g\-mo|go(\.w|od)|gr(ad|un)|haie|hcit|hd\-(m|p|t)|hei\-|hi(pt|ta)|hp( i|ip)|hs\-c|ht(c(\-| |_|a|g|p|s|t)|tp)|hu(aw|tc)|i\-(20|go|ma)|i230|iac( |\-|\/)|ibro|idea|ig01|ikom|im1k|inno|ipaq|iris|ja(t|v)a|jbro|jemu|jigs|kddi|keji|kgt( |\/)|klon|kpt |kwc\-|kyo(c|k)|le(no|xi)|lg( g|\/(k|l|u)|50|54|\-[a-w])|libw|lynx|m1\-w|m3ga|m50\/|ma(te|ui|xo)|mc(01|21|ca)|m\-cr|me(rc|ri)|mi(o8|oa|ts)|mmef|mo(01|02|bi|de|do|t(\-| |o|v)|zz)|mt(50|p1|v )|mwbp|mywa|n10[0-2]|n20[2-3]|n30(0|2)|n50(0|2|5)|n7(0(0|1)|10)|ne((c|m)\-|on|tf|wf|wg|wt)|nok(6|i)|nzph|o2im|op(ti|wv)|oran|owg1|p800|pan(a|d|t)|pdxg|pg(13|\-([1-8]|c))|phil|pire|pl(ay|uc)|pn\-2|po(ck|rt|se)|prox|psio|pt\-g|qa\-a|qc(07|12|21|32|60|\-[2-7]|i\-)|qtek|r380|r600|raks|rim9|ro(ve|zo)|s55\/|sa(ge|ma|mm|ms|ny|va)|sc(01|h\-|oo|p\-)|sdk\/|se(c(\-|0|1)|47|mc|nd|ri)|sgh\-|shar|sie(\-|m)|sk\-0|sl(45|id)|sm(al|ar|b3|it|t5)|so(ft|ny)|sp(01|h\-|v\-|v )|sy(01|mb)|t2(18|50)|t6(00|10|18)|ta(gt|lk)|tcl\-|tdg\-|tel(i|m)|tim\-|t\-mo|to(pl|sh)|ts(70|m\-|m3|m5)|tx\-9|up(\.b|g1|si)|utst|v400|v750|veri|vi(rg|te)|vk(40|5[0-3]|\-v)|vm40|voda|vulc|vx(52|53|60|61|70|80|81|83|85|98)|w3c(\-| )|webc|whit|wi(g |nc|nw)|wmlb|wonu|x700|yas\-|your|zeto|zte\-/i.test((navigator.userAgent||navigator.vendor||window.opera).substr(0,4)))
+			 }
+		 }
+		 
+		var mensajeInicioPc = '<p id="isPasted" style="font-size: 15px; color: initial; text-align: center; font-family: Calibri, &quot;&quot;; line-height: 1; margin-bottom: 8px !important;margin-top:8px;"><span style="font-weight: 700;"><span style="font-size: 15px; font-family: Verdana, Geneva, sans-serif;">LA ITV QUE NO SE VE</span></span></p><p id="isPasted" style="font-size: 15px; color: initial; text-align: center; font-family: Calibri, &quot;&quot;; line-height: 1; margin-bottom: 8px !important;margin-top:8px;"><span style="font-weight: 700;"><span style="font-size: 15px; font-family: Verdana, Geneva, sans-serif;"><br></span></span></p><p id="isPasted" style="text-align: center; margin-top: 8px; margin-bottom: 8px !important;"><font color="#000000" face="Verdana, Geneva, sans-serif"><span style="font-size: 15px; line-height: 15px;">Detrás de cada inspección hay mucho más de lo que se ve. Hay personas, conocimiento, tecnología y un compromiso diario con la seguridad vial.</span></font></p><p id="isPasted" style="text-align: center; margin-top: 8px; margin-bottom: 8px !important;"><font color="#000000" face="Verdana, Geneva, sans-serif"><span style="font-size: 15px; line-height: 15px;">Desde VEIASA te invitamos a descubrir, a través de este vídeo, la faceta menos conocida de nuestra actividad.</span></font></p><div style="text-align: center;"><br></div><p style="font-size: 15px; text-align: center; font-family: Calibri, &quot;&quot;; margin-bottom: 10px !important;"><span style="font-size: 12px; font-family: Verdana, Geneva, sans-serif;"><a href=" https://youtu.be/6kDpNs86Wd4" target="_blank"><img src="https://www.veiasa.es/documents/20121/0/video_ITV.png/e39f39d9-6cde-feb0-92c2-dd31d0a1d002?version=1.0&amp;t=1797424878863&amp;imagePreview=1" alt="https://youtu.be/6kDpNs86Wd4" height="160"></a></span></p><p style="margin-bottom: 10px !important;"><span style="font-weight: 700;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">Modalidades de pago de la inspección:</span></span></p><p style="margin-bottom: 10px !important;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">- Por <strong>internet</strong> (opción "Pagar la ITV con tarjeta").</span></p><p style="margin-bottom: 10px !important;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">- Con <strong>tarjeta bancaria</strong> en la estación ITV.</span></p><p style="margin-bottom: 10px !important;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">- En metálico en sucursales de Unicaja (con <strong>carta de pago</strong>).</span></p>'; 
+		var mensajeInicioMob1 = '<p id="isPasted" style="font-size: 15px; color: initial; text-align: center; font-family: Calibri, &quot;&quot;; line-height: 1; margin-bottom: 8px !important;margin-top:8px;"><span style="font-weight: 700;"><span style="font-size: 15px; font-family: Verdana, Geneva, sans-serif;">LA ITV QUE NO SE VE</span></span></p><p id="isPasted" style="font-size: 15px; color: initial; text-align: center; font-family: Calibri, &quot;&quot;; line-height: 1; margin-bottom: 8px !important;margin-top:8px;"><span style="font-weight: 700;"><span style="font-size: 15px; font-family: Verdana, Geneva, sans-serif;"><br></span></span></p><p id="isPasted" style="text-align: center; margin-top: 8px; margin-bottom: 8px !important;"><font color="#000000" face="Verdana, Geneva, sans-serif"><span style="font-size: 15px; line-height: 15px;">Detrás de cada inspección hay mucho más de lo que se ve. Hay personas, conocimiento, tecnología y un compromiso diario con la seguridad vial.</span></font></p><p id="isPasted" style="text-align: center; margin-top: 8px; margin-bottom: 8px !important;"><font color="#000000" face="Verdana, Geneva, sans-serif"><span style="font-size: 15px; line-height: 15px;">Desde VEIASA te invitamos a descubrir, a través de este vídeo, la faceta menos conocida de nuestra actividad.</span></font></p><div style="text-align: center;"><br></div><p style="font-size: 15px; text-align: center; font-family: Calibri, &quot;&quot;; margin-bottom: 10px !important;"><span style="font-size: 12px; font-family: Verdana, Geneva, sans-serif;"><a href=" https://youtu.be/6kDpNs86Wd4" target="_blank"><img src="https://www.veiasa.es/documents/20121/0/video_ITV.png/e39f39d9-6cde-feb0-92c2-dd31d0a1d002?version=1.0&amp;t=1797424878863&amp;imagePreview=1" alt="https://youtu.be/6kDpNs86Wd4" height="160"></a></span></p><p style="margin-bottom: 10px !important;"><span style="font-weight: 700;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">Modalidades de pago de la inspección:</span></span></p><p style="margin-bottom: 10px !important;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">- Por <strong>internet</strong> (opción "Pagar la ITV con tarjeta").</span></p><p style="margin-bottom: 10px !important;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">- Con <strong>tarjeta bancaria</strong> en la estación ITV.</span></p><p style="margin-bottom: 10px !important;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">- En metálico en sucursales de Unicaja (con <strong>carta de pago</strong>).</span></p>'; 
+		var mensajeInicioMob2 = 'Asegúrese de que completa todos los pasos durante el proceso de cita previa. Tenga en cuenta que el sistema le ofrecerá siempre una propuesta de cita que deberá confirmar posteriormente para que quede registrada en nuestros sistemas.'; 
+		
+		var textoMasInfo = "";
+		mensajeInicioMob2 != "" ? textoMasInfo = "Más Info" : textoMasInfo = "Cerrar";
+
+			if (isMobile.mobilecheck()){
+				if (mensajeInicioMob1 !== "") {
+					$("#cuerpo").addClass("disabledbutton");
+					$("#dialogInicioMob1").dialog({
+				        width:'auto',
+				        closeOnEscape: false,
+				        open: function(event, ui) {
+				            $(".ui-dialog-titlebar-close", ui.dialog | ui).hide();
+				        },
+						buttons: [
+					        {
+					            text: "Entendido",
+					            click: function() {
+					            	$( this ).dialog( "close" );
+						        	$("#cuerpo").removeClass("disabledbutton");
+					            }
+					        },
+					        {
+					            text: '' + textoMasInfo,
+					            click:function(){
+					            	if (mensajeInicioMob2 !== "") {
+					            		$("#dialogInicioMob1").dialog( "close" );
+						            	$("#dialogInicioMob2").dialog({
+						    		        width:'auto',
+						    		        closeOnEscape: false,
+						    		        open: function(event, ui) {
+						    		            $(".ui-dialog-titlebar-close", ui.dialog | ui).hide();
+						    		        },
+						    				buttons: [
+						    			        {
+						    			            text: "Entendido",
+						    			            click: function() {	
+						    			            	$(".ui-dialog-titlebar-close").show();				    			            		    			            
+						    			                $( this ).dialog( "close" );
+						    			    			$("#cuerpo").removeClass("disabledbutton");
+						    			            }
+						    			        }
+						    			    ]
+						    			});
+					            	} else {
+					            		$( this ).dialog( "close" );
+							        	$("#cuerpo").removeClass("disabledbutton");
+					            	}
+					            }
+					        }
+					    ]
+					});
+				}
+			} else {
+				if (mensajeInicioPc != "") {
+					$("#cuerpo").addClass("disabledbutton");
+					$("#dialogInicioPc").dialog({
+				        width:'auto',
+				        closeOnEscape: false,
+				        open: function(event, ui) {
+				            $(".ui-dialog-titlebar-close", ui.dialog | ui).hide();
+				        },
+						buttons: [
+					        {
+					            text: "Entendido",
+					            click: function() {
+					            	$(".ui-dialog-titlebar-close").show();
+					                $( this ).dialog( "close" );
+					    			$("#cuerpo").removeClass("disabledbutton");
+					            }
+					        }
+					    ]
+					});
+				}
+		}
+			
+		// Recuperar el valor de la pestanya seleccionada (al crearlas se sobreescribe)
+		var tabCookie = getTabCookie();
+		// Calcular hasta cuando sera valida la cookie (30 minutos = 30*60*1000 milisegundos)
+		var fechaValidez = new Date();
+		fechaValidez.setTime(fechaValidez.getTime() + (30 * 60 * 1000));
+		 
+		
+
+		var $tabs = $("#container-1").tabs();
+
+		$tabs.on("tabsactivate", function(event, ui) {
+		    var index = ui.newTab.index();
+		    Cookies.set('itv-citas-tab', index, { expires: fechaValidez });
+		});
+
+	
+		if(tabCookie != null) {
+			var seleccionada = parseInt(tabCookie);
+			$( "#container-1" ).tabs( "option", "active", seleccionada );
+		}
+
+		habilitarCombo();
+
+		$('#tipoAcceso').on('change', function() {
+			$("#msgTipoAcceso").hide();
+			})
+	 });
+
+	function abrir3(){
+	 	var especificaciones="top=0, left=0, toolbar=no,location=no, status=no,menubar=no,scrollbars=yes, resizable=yes";
+	 	var titulo="Info";
+		window.open("/mensaje3.do",titulo,especificaciones); 		
+	}
+
+	function habilitarCombo(){
+		var matricula = document.getElementById("matricula");
+		if (matricula.value != null && matricula.value != ''){
+			var opcionSelect = document.getElementById("tipoAcceso");
+			mostrarDivTexto(opcionSelect.value);
+		}
+	}
+	
+	function mostrarDivTexto(valor){
+		if (valor == 1){
+			document.getElementById('fechaMatriculacionDiv').style.display = 'table-row';
+			document.getElementById('numeroBastidorDiv').style.display = 'none';
+			document.getElementById('nifDiv').style.display = 'none';			
+			document.getElementById('bastidor').value = '';
+			document.getElementById('dni').value = '';			
+		} else if (valor == 2){
+			document.getElementById('fechaMatriculacionDiv').style.display = 'none';
+			document.getElementById('fechaMatriculacion').value = '';
+			document.getElementById('numeroBastidorDiv').style.display = 'table-row';
+			document.getElementById('nifDiv').style.display = 'none';			
+			document.getElementById('dni').value = '';	
+		} else if (valor == 4){
+			document.getElementById('fechaMatriculacionDiv').style.display = 'none';
+			document.getElementById('fechaMatriculacion').value = '';
+			document.getElementById('numeroBastidorDiv').style.display = 'none';
+			document.getElementById('bastidor').value = '';			
+			document.getElementById('nifDiv').style.display = 'table-row';				
+		} else {
+			document.getElementById('fechaMatriculacionDiv').style.display = 'none';
+			document.getElementById('fechaMatriculacion').value = '';
+			document.getElementById('numeroBastidorDiv').style.display = 'none';
+			document.getElementById('bastidor').value = '';
+			document.getElementById('nifDiv').style.display = 'none';			
+			document.getElementById('dni').value = '';			
+		}
+	}
+	
+
+	function siguiente (){
+		document.forms[0].action="/solicitudCitaPaso1.do";
+		enviarCargando('formulario2');
+	}
+	
+	var opts = {
+			  lines: 13 // The number of lines to draw
+			, length: 28 // The length of each line
+			, width: 14 // The line thickness
+			, radius: 42 // The radius of the inner circle
+			, scale: 1 // Scales overall size of the spinner
+			, corners: 1 // Corner roundness (0..1)
+			, color: '#000' // #rgb or #rrggbb or array of colors
+			, opacity: 0.25 // Opacity of the lines
+			, rotate: 0 // The rotation offset
+			, direction: 1 // 1: clockwise, -1: counterclockwise
+			, speed: 1 // Rounds per second
+			, trail: 60 // Afterglow percentage
+			, fps: 20 // Frames per second when using setTimeout() as a fallback for CSS
+			, zIndex: 2e9 // The z-index (defaults to 2000000000)
+			, className: 'spinner' // The CSS class to assign to the spinner
+			, top: '50%' // Top position relative to parent
+			, left: '50%' // Left position relative to parent
+			, shadow: false // Whether to render a shadow
+			, hwaccel: false // Whether to use hardware acceleration
+			, position: 'absolute' // Element positioning
+		}
+	
+	function enviarCargando(formulario){
+		document.getElementById('modal').style.display='block';
+		var target = document.getElementById('spinnerContainer');
+		var spinner = new Spinner(opts).spin(target);
+		
+		document.getElementById(formulario).submit();
+	}
+
+	function setTabCookieCargando(value){
+		document.getElementById('modal').style.display='block';
+		var target = document.getElementById('spinnerContainer');
+		var spinner = new Spinner(opts).spin(target);
+		
+		setTabCookie(value);
+	}
+</script>
+<body>
+
+<div class="formulario" id="dialogInicioMob1" title="Importante (*):" style="display:none">
+	<p id="isPasted" style="font-size: 15px; color: initial; text-align: center; font-family: Calibri, &quot;&quot;; line-height: 1; margin-bottom: 8px !important;margin-top:8px;"><span style="font-weight: 700;"><span style="font-size: 15px; font-family: Verdana, Geneva, sans-serif;">LA ITV QUE NO SE VE</span></span></p><p id="isPasted" style="font-size: 15px; color: initial; text-align: center; font-family: Calibri, &quot;&quot;; line-height: 1; margin-bottom: 8px !important;margin-top:8px;"><span style="font-weight: 700;"><span style="font-size: 15px; font-family: Verdana, Geneva, sans-serif;"><br></span></span></p><p id="isPasted" style="text-align: center; margin-top: 8px; margin-bottom: 8px !important;"><font color="#000000" face="Verdana, Geneva, sans-serif"><span style="font-size: 15px; line-height: 15px;">Detrás de cada inspección hay mucho más de lo que se ve. Hay personas, conocimiento, tecnología y un compromiso diario con la seguridad vial.</span></font></p><p id="isPasted" style="text-align: center; margin-top: 8px; margin-bottom: 8px !important;"><font color="#000000" face="Verdana, Geneva, sans-serif"><span style="font-size: 15px; line-height: 15px;">Desde VEIASA te invitamos a descubrir, a través de este vídeo, la faceta menos conocida de nuestra actividad.</span></font></p><div style="text-align: center;"><br></div><p style="font-size: 15px; text-align: center; font-family: Calibri, &quot;&quot;; margin-bottom: 10px !important;"><span style="font-size: 12px; font-family: Verdana, Geneva, sans-serif;"><a href=" https://youtu.be/6kDpNs86Wd4" target="_blank"><img src="https://www.veiasa.es/documents/20121/0/video_ITV.png/e39f39d9-6cde-feb0-92c2-dd31d0a1d002?version=1.0&amp;t=1797424878863&amp;imagePreview=1" alt="https://youtu.be/6kDpNs86Wd4" height="160"></a></span></p><p style="margin-bottom: 10px !important;"><span style="font-weight: 700;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">Modalidades de pago de la inspección:</span></span></p><p style="margin-bottom: 10px !important;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">- Por <strong>internet</strong> (opción "Pagar la ITV con tarjeta").</span></p><p style="margin-bottom: 10px !important;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">- Con <strong>tarjeta bancaria</strong> en la estación ITV.</span></p><p style="margin-bottom: 10px !important;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">- En metálico en sucursales de Unicaja (con <strong>carta de pago</strong>).</span></p>
+</div>
+<div class="formulario" id="dialogInicioMob2" title="M&aacute;s informaci&oacute;n (*):" style="display:none">
+	Asegúrese de que completa todos los pasos durante el proceso de cita previa. Tenga en cuenta que el sistema le ofrecerá siempre una propuesta de cita que deberá confirmar posteriormente para que quede registrada en nuestros sistemas.
+</div>
+<div class="formulario" id="dialogInicioPc" title="Importante (*):" style="display:none">
+    <p id="isPasted" style="font-size: 15px; color: initial; text-align: center; font-family: Calibri, &quot;&quot;; line-height: 1; margin-bottom: 8px !important;margin-top:8px;"><span style="font-weight: 700;"><span style="font-size: 15px; font-family: Verdana, Geneva, sans-serif;">LA ITV QUE NO SE VE</span></span></p><p id="isPasted" style="font-size: 15px; color: initial; text-align: center; font-family: Calibri, &quot;&quot;; line-height: 1; margin-bottom: 8px !important;margin-top:8px;"><span style="font-weight: 700;"><span style="font-size: 15px; font-family: Verdana, Geneva, sans-serif;"><br></span></span></p><p id="isPasted" style="text-align: center; margin-top: 8px; margin-bottom: 8px !important;"><font color="#000000" face="Verdana, Geneva, sans-serif"><span style="font-size: 15px; line-height: 15px;">Detrás de cada inspección hay mucho más de lo que se ve. Hay personas, conocimiento, tecnología y un compromiso diario con la seguridad vial.</span></font></p><p id="isPasted" style="text-align: center; margin-top: 8px; margin-bottom: 8px !important;"><font color="#000000" face="Verdana, Geneva, sans-serif"><span style="font-size: 15px; line-height: 15px;">Desde VEIASA te invitamos a descubrir, a través de este vídeo, la faceta menos conocida de nuestra actividad.</span></font></p><div style="text-align: center;"><br></div><p style="font-size: 15px; text-align: center; font-family: Calibri, &quot;&quot;; margin-bottom: 10px !important;"><span style="font-size: 12px; font-family: Verdana, Geneva, sans-serif;"><a href=" https://youtu.be/6kDpNs86Wd4" target="_blank"><img src="https://www.veiasa.es/documents/20121/0/video_ITV.png/e39f39d9-6cde-feb0-92c2-dd31d0a1d002?version=1.0&amp;t=1797424878863&amp;imagePreview=1" alt="https://youtu.be/6kDpNs86Wd4" height="160"></a></span></p><p style="margin-bottom: 10px !important;"><span style="font-weight: 700;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">Modalidades de pago de la inspección:</span></span></p><p style="margin-bottom: 10px !important;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">- Por <strong>internet</strong> (opción "Pagar la ITV con tarjeta").</span></p><p style="margin-bottom: 10px !important;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">- Con <strong>tarjeta bancaria</strong> en la estación ITV.</span></p><p style="margin-bottom: 10px !important;"><span style="font-size: 10px; font-family: Verdana, Geneva, sans-serif;">- En metálico en sucursales de Unicaja (con <strong>carta de pago</strong>).</span></p>
+</div>
+
+
+
+<div class="cuerpo portada" id="cuerpo" >
+		<div id="modal">	
+	 		<div id="spinnerContainer" class="spinner"></div> 		
+		</div>
+      	<div id="container-1">    
+      		 
+   			<div class="pasos">
+	   			<ul class="menu" id="menu1">
+	           	   <li><a href="#tabs-1" id="tablink1" onclick="window.scrollTo(0,300)"><span>Solicitar Cita</span></a></li>
+	               <li><a href="#tabs-2" id="tablink2" onclick="window.scrollTo(0,300)"><span id="texto2">Anular Cita / Solicitud de Duplicado</span></a></li>
+	               <li><a href="#tabs-3" id="tablink3" onclick="window.scrollTo(0,300)"><span id="texto3">Consultar Cita</span></a></li>	               
+	               <li class="ultimo"><a href="#tabs-4" id="tablink4" onclick="window.scrollTo(0,300)"><span>Modificar Cita / Solicitud de Duplicado</span></a></li>
+	     		</ul>
+     		</div>
+      
+			
+			<div id="tabs-1">
+				
+				<div class="top_cuerpo2 txt_lateral" style="left:18px !important;">
+		        	<h2 style="left:18px !important;">Solicitar Cita</h2>
+		        	<p class="separado2" style="background-position: 0px 12px; margin-left: 4px;">
+		        	
+		        		<a href="/nl/Welkom.do">Ga naar Nederlandse website&nbsp;&nbsp;</a>
+		        		<a href="/nl/Welkom.do"><img src="/imagenes/netherlands.png" alt="Netherlands" height="32" width="32" style="vertical-align: middle;"/></a>
+					
+		        	</p>      	
+		        </div>
+			
+			    <div class="contenido">
+			       <h3>Introduzca los datos</h3>
+            			<a href="#" class="info" id="open-dialog1">[+ info]</a>
+            			<div id="dialog1" title="M&aacute;s informaci&oacute;n">Introduzca los dos datos que se solicitan para poder continuar.</div>
+
+					<form name="citaPaso1Form" id="formulario2" method="post" action="/solicitudCitaPaso1.do" class="formulario"><div><input type="hidden" name="org.apache.struts.taglib.html.TOKEN" value="00000000000000000000000000000000"></div>
+					 	 <div class="columnas peq clearfix">
+		                    <div class="columna">
+		                         <p>
+		                         	<label style="width: auto !important;" for="matricula">Matr&iacute;cula:</label><br/>
+		                        	<input type="hidden" name="aleatorio" value="2" id="aleatorio">		                         	
+		                         	<input type="text" name="matricula" maxlength="10" size="28" tabindex="1" value="" onchange="pasarMayusculas('matricula'); habilitarCombo();" id="matricula"><a href="#" class="info"  id="open-dialog-matricula">[+ info]</a>
+		                        	<div  id="dialog-matricula" title="M&aacute;s informaci&oacute;n">Introduzca la matr&iacute;cula de su veh&iacute;culo, sin usar espacios ni guiones. &Uacute;nicamente emplee espacios en las antiguas matr&iacute;culas provinciales de una sola letra para separar los n&uacute;meros de la sigla provincial.<br />Ejemplos: <br /><br />H 0000P<br />GR0000KF<br />0000MNL</div>
+		                         </p>
+		                         
+		                    </div>
+		                    <div class="columna ultima">
+		                    	<p>
+		                    	<label style="width: auto !important;" for="">Otro dato del veh&iacute;culo:</label><br/>                 
+			                    	<select name="tipoAcceso" tabindex="2" onchange="mostrarDivTexto(this.value);" id="tipoAcceso" class="mobileSize"><option value="0" selected="selected">Seleccionar</option>
+												<option value="1">Fecha Matriculaci&oacute;n <br/>(dd/mm/aaaa)</option>
+												<option value="2">Nº Bastidor <br/>(6 &uacute;ltimos d&iacute;gitos o completo si es menor de 6)</option></select>
+		                    		<a href="javascript:abrir3()" class="info">[+ info]</a>	
+		                    	</p>
+	                    		
+
+	                    		<div id="fechaMatriculacionDiv" style="display:none">	
+		                    		<p>
+		                    			<label style="width: auto !important;"for="">Fecha Matriculaci&oacute;n:</label>
+		                    			<input type="text" name="fechaMatriculacion" maxlength="10" size="10" tabindex="6" value="" id="fechaMatriculacion" style="width:100px">
+									</p>
+										
+								 </div>		
+								 	
+				            	 <div id="numeroBastidorDiv" style="display:none">	
+					            	 <p>
+					            		<label style="width: auto !important;" for="">Nº Bastidor:</label>
+					            	 	<input type="text" name="bastidor" maxlength="6" size="10" tabindex="7" value="" id="bastidor" class="campo">
+					            	 </p>
+					            	 
+								 </div>
+								 <div id="nifDiv" style="display:none">	
+					            	 <p>
+					            		<label style="width: auto !important;" for="">NIF:</label>
+					            	 	<input type="text" name="dni" maxlength="10" size="10" tabindex="7" value="" id="dni" style="text-transform: uppercase;" class="campo">
+					            	 </p>
+					            	 
+								 </div>
+		                    </div>
+		                </div>
+			 			<div class="botonera">
+			 				<input type="button" value="SIGUIENTE" onclick="siguiente();" class="derecha"/>
+			 			</div>
+					</form>
+			 </div>		
+		</div>
+		
+		
+		
+		
+		
+		
+		
+		<div id="tabs-2">
+		
+			<div class="top_cuerpo txt_lateral">
+	        	<h2>Anular mi cita</h2>
+	            <div class="columnas clearfix">
+	            	<p class="columna">Si por cualquier circunstancia no va a poder acudir a la cita concertada, por favor an&uacute;lela. Ello permitir&aacute; a otro usuario obtener cita a la hora que usted deje libre y a usted mismo solicitar una nueva cita.</p>
+	                <p class="columna ultima">En caso de p&eacute;rdida del localizador, si quiere anular su cita deber&aacute; llamar a nuestro tel&eacute;fono de atenci&oacute;n al cliente: <strong>959 99 99 99</strong></p>
+	            </div>
+	        </div>
+	        
+			<div class="contenido">
+				<div id="anular_solicitud">
+					<p>Si desea anular una solicitud de duplicado pulse <a href="/inicioCancelarDuplicado.do" class="boton" style="color: #fff;" onclick="setTabCookieCargando(1);">Anular solicitud de duplicado</a></p>
+				</div>
+				<form name="citaCanceladaForm" id="formulario" method="post" action="/accesoCancelarCita.do" class="formulario"><div><input type="hidden" name="org.apache.struts.taglib.html.TOKEN" value="00000000000000000000000000000000"></div>
+				 	<div class="anulacion inicial">
+								<p>
+									<label for="localizador">C&oacute;digo Localizador:<span class="rojo">*</span></label>	
+									<input type="text" name="localizador" maxlength="4" size="5" value="" id="localizador">
+									<a href="#" class="info" id="open-dialog6">[+ info]</a>
+									<div  id="dialog6" title="M&aacute;s informaci&oacute;n">Introduzca los cuatro d&iacute;gitos del localizador que se le suministr&oacute; cuando concert&oacute; la cita.</div>
+								</p>
+								 
+							
+								<p><label for="matriculaAnulacion">Matr&iacute;cula:<span class="rojo">*</span></label>
+		                           <input type="text" name="matriculaAnulacion" maxlength="10" size="15" value="" id="matriculaAnulacion" style="text-transform:uppercase;">
+								</p>
+								
+					</div>
+					<div class="botonera">
+						<input type="button" name="Cancelar" value="Cancelar" onclick="redirigeInicio()" class="izq">
+						<input type="submit" value="Siguiente" onclick="enviarCargando('formulario');" class="derecha"/>
+					</div>
+					
+					 <p class="nota nota_anulacion"><span class="rojo">*</span> = campo requerido</p>
+					
+					
+				</form>
+			</div>
+		</div>
+		
+
+		
+		<div id="tabs-4">
+		
+			<div class="top_cuerpo txt_lateral">
+	        	<h2>Modificar mi cita</h2>
+	            <div class="columnas clearfix">
+	            	<p class="columna">Si desea modificar la cita concertada, por favor introduzca los datos requeridos a continuaci&oacute;n. La primera cita reservada se anular&aacute; una vez confirmada la nueva. En caso contrario, se mantendr&aacute; la cita original. Le recomendamos consulte su cita una vez finalizado el proceso, para confirmar que est&aacute; correcta.</p>
+	                <p class="columna ultima">En caso de p&eacute;rdida del localizador, si quiere modificar su cita deber&aacute; llamar a nuestro tel&eacute;fono de atenci&oacute;n al cliente: <strong>959 99 99 99</strong></p>
+	            </div>
+	        </div>
+	        
+			<div class="contenido">
+				<div id="modificar_solicitud">
+					<p>Si desea modificar una solicitud de duplicado pulse <a href="/inicioModificarDuplicado.do" class="boton" style="color: #fff;" onclick="setTabCookieCargando(3);">Modificar solicitud de duplicado</a></p>
+				</div>
+				<form name="citaCanceladaForm" id="formulario3" method="post" action="/accesoCancelarCita.do" class="formulario"><div><input type="hidden" name="org.apache.struts.taglib.html.TOKEN" value="00000000000000000000000000000000"></div>
+					<input type="hidden" name="modificaCita" value="1" id="modificaCita">
+				 	<div class="anulacion inicial">
+								<p>
+									<label for="localizador">C&oacute;digo Localizador:<span class="rojo">*</span></label>	
+									<input type="text" name="localizador" maxlength="4" size="5" value="" id="localizador">
+									<a href="#" class="info" id="open-dialog66">[+ info]</a>
+									<div  id="dialog66" title="M&aacute;s informaci&oacute;n">Introduzca los cuatro d&iacute;gitos del localizador que se le suministr&oacute; cuando concert&oacute; la cita.</div>
+								</p>
+								 
+							
+								<p><label for="matriculaAnulacion">Matr&iacute;cula:<span class="rojo">*</span></label>
+		                           <input type="text" name="matriculaAnulacion" maxlength="10" size="15" value="" id="matriculaAnulacion" style="text-transform:uppercase;">
+								</p>
+								
+					</div>
+					<div class="botonera">
+						<input type="button" name="Cancelar" value="Cancelar" onclick="redirigeInicio()" class="izq">
+						<input type="submit" value="Siguiente" onclick="enviarCargando('formulario3');" class="derecha"/>
+					</div>
+					
+					 <p class="nota nota_anulacion"><span class="rojo">*</span> = campo requerido</p>
+				</form>
+			</div>
+		</div>
+				
+		
+		
+		
+		<div id="tabs-3">
+			<div class="top_cuerpo txt_lateral">
+	        	<h2>Consultar una cita</h2>
+	            <p class="separado">Indique su matr&iacute;cula para consultar los datos de la cita que tiene solicitada actualmente. 
+	            				Tambi&eacute;n puede hacerlo a trav&eacute;s de nuestro tel&eacute;fono de atenci&oacute;n al cliente: <strong>959 99 99 99</strong></p>
+	        </div>
+        
+			
+			<div class="contenido">
+				<form name="consultarCitaForm" id="formularioConsulta" method="post" action="/accesoConsultarCita.do" class="formulario"><div><input type="hidden" name="org.apache.struts.taglib.html.TOKEN" value="00000000000000000000000000000000"></div>
+					<div class="columnas peq clearfix">
+	                    <div class="columna">
+							<p><label style="width: auto !important;" for="matriculaConsulta">Matr&iacute;cula:<span class="rojo">*</span></label><br/>
+							<input type="text" name="matriculaConsulta" maxlength="10" size="10" value="" onkeyup="pasarMayusculas('matriculaConsulta');" onchange="pasarMayusculas('matriculaConsulta');" id="matriculaConsulta"></p>
+							
+							
+						 </div>
+						 <div class="columna ultima">
+		                    	<p>
+		                    		<label style="width: auto !important;" for="">Otro dato de la cita:</label><br/>
+			                    	<select name="tipoAcceso" tabindex="2" onchange="mostrarDivTextoConsulta(this.value);" id="tipoAccesoConsulta" class="mobileSize"><option value="0" selected="selected">Seleccionar</option>
+												<option value="1">Fecha Matriculaci&oacute;n <br/>(dd/mm/aaaa)</option>
+												<option value="2">Nº Bastidor <br/>(6 &uacute;ltimos d&iacute;gitos o completo si es menor de 6)</option>
+												<option value="3">Localizador</option></select>
+		                    	</p>
+	                    		
+		                    	
+	                    		<div id="fechaMatriculacionDivConsulta" style="display:none">	
+		                    		<p>
+		                    			<label style="width: auto !important;"for="">Fecha Matriculaci&oacute;n:</label>
+		                    			<input type="text" name="fechaMatriculacion" maxlength="10" size="10" tabindex="6" value="" id="fechaMatriculacionConsulta" style="width:100px"> <span class="rojo">*</span>
+									</p>
+										
+								 </div>		
+								 	
+				            	 <div id="numeroBastidorDivConsulta" style="display:none">	
+					            	 <p>
+					            	 	<label style="width: auto !important;" for="">Nº Bastidor:</label>
+					            	 	<input type="text" name="bastidor" maxlength="6" size="10" tabindex="7" value="" id="bastidorConsulta" style="width: 60px;" class="campo"> <span class="rojo">*</span>
+					            	 </p>
+					            	 
+								 </div>
+				            	 <div id="localizadorDivConsulta" style="display:none">	
+					            	 <p>
+					            	 	<label style="width: auto !important;"for="">Localizador:</label>
+					            	 	<input type="text" name="localizador" maxlength="4" size="5" tabindex="8" value="" id="localizadorConsulta" style="width: 65%;" class="campo"> <span class="rojo">*</span>
+					            	 </p>
+					            	 
+								 </div>
+								 <div id="nifDivConsulta" style="display:none">	
+					            	 <p>
+					            		<label style="width: auto !important;" for="">NIF:</label>
+					            	 	<input type="text" name="dni" maxlength="10" size="6" tabindex="9" value="" id="dniConsulta" style="text-transform: uppercase;width: 65%;" class="campo"><span class="rojo">*</span>
+					            	 </p>
+					            	 
+								 </div>								 
+		                    </div>						 
+					</div>
+					<div class="botonera">
+						<input type="button" name="Cancelar" value="Cancelar" onclick="redirigeInicio()" class="izq">
+						<input type="submit" value="Siguiente" onclick="enviarCargando('formulario');" class="derecha" />
+					</div>
+					 <p class="nota nota_anulacion"><span class="rojo">*</span> = campo requerido</p>
+				</form>
+				
+				<div class="limpiar"></div>
+			</div>
+		</div>
+		
+		
+	</div>	
+
+</div>
+<script>
+function mostrarDivTextoConsulta(valor){
+	if (valor == 1){
+		document.getElementById('fechaMatriculacionDivConsulta').style.display = 'table-row';
+		document.getElementById('numeroBastidorDivConsulta').style.display = 'none';
+		document.getElementById('bastidorConsulta').value = '';
+		document.getElementById('localizadorDivConsulta').style.display = 'none';
+		document.getElementById('localizadorConsulta').value = '';
+		document.getElementById('nifDivConsulta').style.display = 'none';
+		document.getElementById('dniConsulta').value = '';		
+	} else if (valor == 2){
+		document.getElementById('fechaMatriculacionDivConsulta').style.display = 'none';
+		document.getElementById('fechaMatriculacionConsulta').value = '';			
+		document.getElementById('numeroBastidorDivConsulta').style.display = 'table-row';		
+		document.getElementById('localizadorDivConsulta').style.display = 'none';
+		document.getElementById('localizadorConsulta').value = '';
+		document.getElementById('nifDivConsulta').style.display = 'none';
+		document.getElementById('dniConsulta').value = '';					
+	} else if (valor == 3){
+		document.getElementById('fechaMatriculacionDivConsulta').style.display = 'none';
+		document.getElementById('fechaMatriculacionConsulta').value = '';			
+		document.getElementById('numeroBastidorDivConsulta').style.display = 'none';
+		document.getElementById('bastidorConsulta').value = '';			
+		document.getElementById('localizadorDivConsulta').style.display = 'table-row';	
+		document.getElementById('nifDivConsulta').style.display = 'none';
+		document.getElementById('dniConsulta').value = '';		
+	} else if (valor == 4){
+		document.getElementById('fechaMatriculacionDivConsulta').style.display = 'none';
+		document.getElementById('fechaMatriculacionConsulta').value = '';			
+		document.getElementById('numeroBastidorDivConsulta').style.display = 'none';
+		document.getElementById('bastidorConsulta').value = '';			
+		document.getElementById('localizadorDivConsulta').style.display = 'none';
+		document.getElementById('localizadorConsulta').value = '';			
+		document.getElementById('nifDivConsulta').style.display = 'table-row';				
+	} else {
+		if (document.getElementById('fechaMatriculacionDivConsulta')) 
+			document.getElementById('fechaMatriculacionDivConsulta').style.display = 'none';
+		if (document.getElementById('fechaMatriculacionConsulta')) 
+			document.getElementById('fechaMatriculacionConsulta').value = '';
+		if (document.getElementById('numeroBastidorDivConsulta')) 
+			document.getElementById('numeroBastidorDivConsulta').style.display = 'none';
+		if (document.getElementById('bastidorConsulta')) 
+			document.getElementById('bastidorConsulta').value = '';
+		if (document.getElementById('localizadorDivConsulta')) 
+			document.getElementById('localizadorDivConsulta').style.display = 'none';
+		if (document.getElementById('localizadorConsulta')) 
+			document.getElementById('localizadorConsulta').value = '';		
+		if (document.getElementById('nifDivConsulta')) 
+			document.getElementById('nifDivConsulta').style.display = 'none';
+		if (document.getElementById('dniConsulta')) 
+			document.getElementById('dniConsulta').value = '';					
+	}
+}	
+
+	mostrarDivTextoConsulta(0);
+</script>
+</body>
+							
+								
+					
+
+
+		
+<div class="pie">
+	
+        <p class="columnas clearfix">
+			<span class="columna"><span class="columna"><span style="font-size:8.5pt;
+font-family:&quot;Calibri&quot;,&quot;sans-serif&quot;;mso-fareast-font-family:Calibri;mso-fareast-theme-font:
+minor-latin;mso-ansi-language:ES;mso-fareast-language:EN-US;mso-bidi-language:
+AR-SA">En virtud de lo establecido en el Reglamento(UE) 2016/679 del Parlamento
+Europeo y del Consejo del&nbsp; 27 de abril de 2016, relativo a la protección
+de las personas físicas en lo que respecta al tratamiento de los datos
+personales y a la libre circulación de estos datos y por el que se deroga la
+Directiva 95/46/CE, así como de la&nbsp; Ley Orgánica 3/2018, de 5 de
+diciembre, de Protección de Datos Personales y garantía de los derechos
+digitales, le informamos que: a) El
+responsable del tratamiento de sus datos personales es VERIFICACIONES
+INDUSTRIALES DE ANDALUCÍA S.A. (VEIASA), cuya dirección es C/ Albert Einstein,
+nº 2, Edificio VEIASA, C.P. 41092 de Sevilla. b) Podrá contactar con el
+responsable de Protección de Datos en la dirección <a href="mailto:dpd-veiasa@veiasa.es">dpd-veiasa@veiasa.es</a>. c) Los datos
+personales que nos proporcionan los usuarios de la Inspección Técnica de
+Vehículos (ITV), se utilizarán exclusivamente por VEIASA con el fin de gestionar
+la prestación del servicio de ITV en cumplimiento de la normativa técnica
+especifica que resulta de aplicación al mismo así como la cita previa de la
+inspección técnica de su vehículo. d) Este servicio es prestado por VEIASA en
+ejercicio de las facultades que le han sido conferidas para la inspección
+técnica de vehículos, ejecutando un contrato de prestación de servicio de ITV
+con las personas usuarias. e) Puede usted ejercer sus derechos de acceso,
+rectificación, supresión, portabilidad de sus datos, y la limitación u
+oposición a su tratamiento, mediante escrito remitido por correo postal con la
+referencia "Protección de Datos" a la dirección C/ Albert Einstein,
+nº 2, Edificio VEIASA, C.P. 41092 de Sevilla, o al correo electrónico <a href="mailto:dpd-veiasa@veiasa.es">dpd-veiasa@veiasa.es</a>. f) Para mayor
+información acerca de nuestra Política de Privacidad pulse en el siguiente
+enlace <a href="https://www.veiasa.es/aviso_legal" target="_blank">https://www.veiasa.es/aviso_legal</a>.<br/><br/><br/></span></span>
+	    </p>
+</span>
+	    </p>
+        <p class="direccion">© Verificaciones Industriales de Andalucía, S.A. (VEIASA) | C/ Albert Einstein, 2. 41092 Sevilla | Teléfono de Atención al Cliente: 955 54 89 55  |  <br><font color="#3984c6" style=""><b>Teléfono de reserva de cita: 959 99 99 99 </b></font><br><p>
+		<p class="enlaces_pie"><a href="http://www.veiasa.es/aviso_legal" target="_blank">Aviso Legal</a>   <a href="https://www.veiasa.es/la-empresa/quienes-somos/reconocimientos" target="_blank">Acreditaciones ENAC</a>   <a href="https://www.w3.org/WAI/WCAG1AA-Conformance" target="_blank"><img src="https://www.w3.org/WAI/wcag1AA" style="width: 88px;"></a></p>        
+	    <p class="enlaces_pie_movil"><a href="https://www.veiasa.es/aviso_legal" class="aviso_legal" onclick="window.open(this.href); return false;">Aviso Legal</a><a href="https://www.veiasa.es/la_empresa/reconocimientos" class="aviso_legal" onclick="window.open(this.href); return false;"><span>Acreditaciones ENAC</span></a></p>
+	
+</div>
+				
+		
+
+</div>
+
+</body>
+</html>

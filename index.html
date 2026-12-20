@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>NotVEIASA</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="brand">
+        <img src="/icon.png" alt="" width="34" height="34" />
+        <span><b>Not</b>VEIASA</span>
+      </div>
+      <div class="header-right">
+        <nav class="tabs" role="tablist">
+          <button class="tab" role="tab" data-tab="config" aria-selected="true">Configuración</button>
+          <button class="tab" role="tab" data-tab="status" aria-selected="false">
+            Estado <span class="state-dot" id="tab-state-dot"></span>
+          </button>
+        </nav>
+        <button class="icon-button" id="theme-toggle" type="button"></button>
+      </div>
+    </header>
+
+    <main>
+      <!-- ============================ CONFIGURACIÓN ============================ -->
+      <section id="tab-config" class="tab-panel" role="tabpanel">
+        <div id="config-banner" class="banner" hidden></div>
+
+        <div class="card">
+          <h2>Vehículo</h2>
+          <div class="grid two">
+            <label class="field">
+              <span>Matrícula</span>
+              <input id="plate" data-field="vehicle.plate" autocomplete="off" spellcheck="false" placeholder="1234BCD" maxlength="12" />
+              <p class="field-error" data-error-for="vehicle.plate"></p>
+            </label>
+            <div class="field">
+              <span>Dato que pide la web</span>
+              <div class="segmented" role="radiogroup">
+                <label><input type="radio" name="id-kind" value="vin" checked /> Nº de bastidor</label>
+                <label><input type="radio" name="id-kind" value="registrationDate" /> Fecha de matriculación</label>
+              </div>
+            </div>
+            <label class="field" id="vin-field">
+              <span>Número de bastidor</span>
+              <input id="vin" data-field="vehicle.vin" autocomplete="off" spellcheck="false" placeholder="Completo o sus 6 últimos caracteres" maxlength="20" />
+              <small class="hint">Puedes pegar el bastidor completo: a la web solo se envían los 6 últimos caracteres.</small>
+              <p class="field-error" data-error-for="vehicle.vin"></p>
+            </label>
+            <label class="field" id="registration-field" hidden>
+              <span>Fecha de matriculación</span>
+              <input id="registration-date" type="date" data-field="vehicle.registrationDate" />
+              <p class="field-error" data-error-for="vehicle.registrationDate"></p>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Inspección</h2>
+          <div class="grid two">
+            <label class="field">
+              <span>Tipo de inspección</span>
+              <select id="inspection-kind" data-field="inspection.kind"></select>
+              <small class="hint" id="inspection-hint"></small>
+              <p class="field-error" data-error-for="inspection.kind"></p>
+            </label>
+            <label class="field" id="inspection-subtype-field" hidden>
+              <span>Tipo de inspección no periódica</span>
+              <select id="inspection-subtype" data-field="inspection.subtype"></select>
+              <p class="field-error" data-error-for="inspection.subtype"></p>
+            </label>
+          </div>
+          <label class="check">
+            <input type="checkbox" id="trailer-enabled" />
+            Paso la inspección con un remolque (conjunto vehículo + remolque)
+          </label>
+          <div class="grid three" id="trailer-fields" hidden>
+            <label class="field">
+              <span>Matrícula del remolque</span>
+              <input id="trailer-plate" data-field="trailer.plate" autocomplete="off" spellcheck="false" placeholder="R1234BBB" maxlength="12" />
+              <p class="field-error" data-error-for="trailer.plate"></p>
+            </label>
+            <label class="field">
+              <span>Inspección del remolque</span>
+              <select id="trailer-kind" data-field="trailer.inspection.kind"></select>
+              <p class="field-error" data-error-for="trailer.inspection.kind"></p>
+            </label>
+            <label class="field" id="trailer-subtype-field" hidden>
+              <span>Tipo no periódica (remolque)</span>
+              <select id="trailer-subtype" data-field="trailer.inspection.subtype"></select>
+              <p class="field-error" data-error-for="trailer.inspection.subtype"></p>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title-row">
+            <h2>Estaciones</h2>
+            <button class="button" id="load-stations">Cargar estaciones</button>
+          </div>
+          <p class="hint" id="catalog-info">
+            Pulsa «Cargar estaciones» con los datos del vehículo rellenos: la app los comprueba en la web y trae las
+            estaciones y los tipos de inspección reales.
+          </p>
+          <p class="progress" id="catalog-progress" hidden></p>
+          <div class="chips" id="selected-stations"></div>
+          <p class="field-error" data-error-for="stations"></p>
+          <input id="station-search" type="search" placeholder="Buscar estación…" hidden />
+          <div class="station-list" id="station-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>Aviso y frecuencia</h2>
+          <div class="grid two">
+            <label class="field">
+              <span>Avisarme si hay cita el día… o antes</span>
+              <input id="deadline" type="date" data-field="deadline" />
+              <p class="field-error" data-error-for="deadline"></p>
+            </label>
+            <label class="field">
+              <span>Consultar cada (minutos)</span>
+              <input id="interval" type="number" min="5" max="1440" step="1" data-field="intervalMinutes" />
+              <small class="hint">Mínimo 5 minutos. Cada consulta varía hasta ±1 minuto al azar.</small>
+              <p class="field-error" data-error-for="intervalMinutes"></p>
+            </label>
+          </div>
+          <label class="check">
+            <input type="checkbox" id="active-hours-enabled" />
+            Consultar solo en este horario
+          </label>
+          <div class="grid two" id="active-hours-fields" hidden>
+            <label class="field">
+              <span>Desde</span>
+              <input id="active-from" type="time" data-field="activeHours" />
+            </label>
+            <label class="field">
+              <span>Hasta</span>
+              <input id="active-to" type="time" data-field="activeHours" />
+            </label>
+          </div>
+          <p class="field-error" data-error-for="activeHours"></p>
+          <label class="check">
+            <input type="checkbox" id="autostart" />
+            Iniciar con Windows (arranca en la bandeja del sistema)
+          </label>
+        </div>
+
+        <div class="actions">
+          <button class="button" id="test-notification">Probar notificación</button>
+          <button class="button" id="test-now">Probar ahora</button>
+          <button class="button primary" id="save">Guardar</button>
+        </div>
+      </section>
+
+      <!-- ================================ ESTADO ================================ -->
+      <section id="tab-status" class="tab-panel" role="tabpanel" hidden>
+        <div class="card status-card">
+          <div class="status-main">
+            <span class="state-pill" id="state-pill">—</span>
+            <div class="status-text">
+              <p id="status-message"></p>
+              <p class="muted">
+                Próxima consulta: <strong id="next-check">—</strong>
+                <span class="sep">·</span>
+                Última: <span id="last-check">—</span>
+              </p>
+            </div>
+          </div>
+          <div class="status-actions">
+            <button class="button" id="check-now">Comprobar ahora</button>
+            <button class="button primary" id="toggle-watcher">Iniciar</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Estaciones</h2>
+          <div class="table-wrap">
+            <table class="results">
+              <thead>
+                <tr>
+                  <th>Estación</th>
+                  <th>Primera fecha disponible</th>
+                  <th>Última comprobación</th>
+                  <th>Resultado</th>
+                </tr>
+              </thead>
+              <tbody id="results-body"></tbody>
+            </table>
+          </div>
+          <p class="hint">La hora solo se consulta cuando la fecha cumple tu límite, para hacer menos peticiones a la web.</p>
+        </div>
+
+        <div class="grid two">
+          <div class="card">
+            <h2>Avisos enviados</h2>
+            <ul class="alerts" id="alerts-list"></ul>
+          </div>
+          <div class="card">
+            <div class="card-title-row">
+              <h2>Registro</h2>
+              <button class="button small" id="open-logs">Abrir carpeta de logs</button>
+            </div>
+            <pre class="log" id="log-tail"></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" hidden>
+      <span id="toast-text"></span>
+      <button class="button small" id="toast-action" hidden></button>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

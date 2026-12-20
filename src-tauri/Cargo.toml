@@ -1,0 +1,53 @@
+[package]
+name = "itv-watcher"
+version = "0.1.0"
+description = "Vigilante de citas ITV (itvcita.com)"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[lib]
+# Nombre distinto del binario para evitar conflictos en Windows (recomendación de Tauri).
+name = "itv_watcher_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.1", features = ["tray-icon", "image-png"] }
+tauri-plugin-autostart = "2.7.0"
+tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-opener = "2.7.3"
+tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "cookies", "form", "query", "charset", "http2"] }
+scraper = "0.29"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt", "std", "chrono"] }
+tracing-appender = "0.2"
+thiserror = "2"
+rand = "0.10"
+directories = "6"
+async-trait = "0.1"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications", "Foundation"] }
+# Registro del nombre/icono de la app para las notificaciones (ya lo usa el plugin de autoarranque).
+windows-registry = "0.6"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "test-util"] }
+wiremock = "0.6"
+tempfile = "3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+# panic = "unwind" (valor por defecto): necesario para que un pánico en la tarea de vigilancia
+# se pueda capturar y la tarea se reinicie sin tumbar la app. No cambiar a "abort".

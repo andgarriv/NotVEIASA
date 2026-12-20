@@ -1,0 +1,8 @@
+# Normaliza los finales de línea del código.
+* text=auto
+
+# Páginas reales de la web usadas por los tests: se guardan tal cual, sin convertir finales de línea.
+src-tauri/tests/fixtures/** -text
+
+*.png binary
+*.ico binary
