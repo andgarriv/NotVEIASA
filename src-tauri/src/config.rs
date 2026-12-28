@@ -25,12 +25,18 @@ pub struct Config {
     pub trailer: Option<Trailer>,
     #[serde(default)]
     pub stations: Vec<StationRef>,
+    /// Si se indica, no avisar de citas anteriores a esta fecha.
+    #[serde(default)]
+    pub start_date: Option<NaiveDate>,
     /// Avisar si hay cita en esta fecha o antes.
     pub deadline: NaiveDate,
+    /// Si se indica, solo avisar de citas a estas horas (ambos extremos incluidos).
+    #[serde(default)]
+    pub slot_hours: Option<HourRange>,
     pub interval_minutes: u32,
     /// Si se indica, solo se consulta dentro de este horario.
     #[serde(default)]
-    pub active_hours: Option<ActiveHours>,
+    pub active_hours: Option<HourRange>,
     #[serde(default)]
     pub autostart: bool,
 }
@@ -101,7 +107,7 @@ pub struct StationRef {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ActiveHours {
+pub struct HourRange {
     #[serde(with = "hhmm")]
     pub from: NaiveTime,
     #[serde(with = "hhmm")]
@@ -117,7 +123,7 @@ pub struct FieldError {
 }
 
 impl FieldError {
-    fn new(field: &str, message: &str) -> Self {
+    pub fn new(field: &str, message: &str) -> Self {
         Self { field: field.into(), message: message.into() }
     }
 }
@@ -273,6 +279,12 @@ impl Config {
         if self.deadline < today {
             errors.push(FieldError::new("deadline", "La fecha límite ya ha pasado."));
         }
+        if self.start_date.is_some_and(|start| start > self.deadline) {
+            errors.push(FieldError::new("startDate", "La fecha de inicio no puede ser posterior a la fecha límite."));
+        }
+        if self.slot_hours.is_some_and(|hours| hours.from >= hours.to) {
+            errors.push(FieldError::new("slotHours", "La hora «desde» tiene que ser anterior a la hora «hasta»."));
+        }
         if self.interval_minutes < MIN_INTERVAL_MINUTES {
             errors.push(FieldError::new("intervalMinutes", "El intervalo mínimo es de 5 minutos."));
         } else if self.interval_minutes > MAX_INTERVAL_MINUTES {
@@ -370,7 +382,9 @@ mod tests {
             inspection: InspectionChoice::periodic(),
             trailer: None,
             stations: vec![StationRef { id: 207, name: "ITV SEVILLA".into(), province: "SEVILLA".into() }],
+            start_date: None,
             deadline: date(2027, 1, 31),
+            slot_hours: None,
             interval_minutes: 15,
             active_hours: None,
             autostart: false,
@@ -411,12 +425,35 @@ mod tests {
         config.deadline = date(2026, 12, 1);
         config.interval_minutes = 4;
         config.inspection = InspectionChoice { kind: NON_PERIODIC.into(), kind_label: "No periódica".into(), subtype: None, subtype_label: None };
-        config.active_hours = Some(ActiveHours { from: NaiveTime::MIN, to: NaiveTime::MIN });
+        config.active_hours = Some(HourRange { from: NaiveTime::MIN, to: NaiveTime::MIN });
         let errors = config.validate(date(2026, 12, 18));
         assert_eq!(
             fields(&errors),
             vec!["vehicle.plate", "vehicle.vin", "inspection.subtype", "stations", "deadline", "intervalMinutes", "activeHours"]
         );
+    }
+
+    #[test]
+    fn start_date_and_slot_hours_are_validated() {
+        let hour = |h| NaiveTime::from_hms_opt(h, 0, 0).unwrap_or_default();
+        let today = date(2026, 12, 18);
+        let mut config = sample();
+        config.start_date = Some(config.deadline);
+        config.slot_hours = Some(HourRange { from: hour(9), to: hour(13) });
+        assert!(config.validate(today).is_empty());
+        config.start_date = Some(date(2027, 2, 1));
+        config.slot_hours = Some(HourRange { from: hour(13), to: hour(9) });
+        assert_eq!(fields(&config.validate(today)), vec!["startDate", "slotHours"]);
+    }
+
+    #[test]
+    fn configs_from_older_versions_still_load() {
+        let mut json = serde_json::to_value(sample()).unwrap_or_default();
+        if let Some(object) = json.as_object_mut() {
+            object.remove("startDate");
+            object.remove("slotHours");
+        }
+        assert_eq!(serde_json::from_value::<Config>(json).ok(), Some(sample()));
     }
 
     #[test]
@@ -448,7 +485,7 @@ mod tests {
         let path = dir.path().join("config.json");
         assert!(matches!(load(&path), Ok(None)));
         let mut config = sample();
-        config.active_hours = Some(ActiveHours {
+        config.active_hours = Some(HourRange {
             from: NaiveTime::from_hms_opt(7, 30, 0).unwrap_or_default(),
             to: NaiveTime::from_hms_opt(22, 0, 0).unwrap_or_default(),
         });

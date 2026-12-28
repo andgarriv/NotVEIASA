@@ -1,10 +1,13 @@
-# Publica una release de GitHub con NotVEIASA.exe al subir una etiqueta de versión:
+# Publica una release de GitHub con NotVEIASA.exe y NotVEIASA.apk al subir una etiqueta de versión:
 #
-#   git tag v0.1.0
-#   git push origin v0.1.0
+#   git tag v0.2.0
+#   git push origin v0.2.0
 #
-# La etiqueta tiene que coincidir con la versión de src-tauri/tauri.conf.json; si no, se para
-# sin publicar nada. Antes de compilar pasa los tests y clippy, igual que build.ps1.
+# La etiqueta tiene que coincidir con la versión de src-tauri/tauri.conf.json. Antes de publicar pasa
+# los tests y clippy, igual que build.ps1. Si falla cualquier parte, no se publica nada.
+#
+# El APK se firma con la clave guardada en dos secretos del repositorio, ANDROID_KEYSTORE_BASE64 y
+# ANDROID_KEY_PASSWORD (ver «Publicar una versión» en el README).
 
 name: Release
 
@@ -13,11 +16,11 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write # crear la release y subir el .exe
+  contents: read
 
 jobs:
-  release:
-    name: Compilar y publicar
+  windows:
+    name: Tests y .exe
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -59,21 +62,115 @@ jobs:
       - name: Compilar el .exe portable
         run: npx tauri build --no-bundle
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: exe
+          path: src-tauri/target/release/NotVEIASA.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  android:
+    name: .apk
+    runs-on: windows-latest
+    env:
+      NDK_VERSION: 28.2.13676358
+    steps:
+      - name: Comprobar que están los secretos de la firma
+        shell: pwsh
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if (-not $env:KEYSTORE -or -not $env:PASSWORD) {
+            Write-Error 'Faltan los secretos ANDROID_KEYSTORE_BASE64 y ANDROID_KEY_PASSWORD (ver el README).'
+            exit 1
+          }
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: SDK y NDK de Android
+        shell: pwsh
+        run: |
+          $sdkmanager = "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat"
+          & $sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0' "ndk;$env:NDK_VERSION"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Dependencias del frontend
+        run: npm ci
+
+      - name: Clave de firma
+        shell: pwsh
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          # El mismo sitio que en un PC (ver build-android.ps1).
+          $folder = "$env:USERPROFILE\.android\notveiasa"
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          [IO.File]::WriteAllBytes("$folder\notveiasa.jks", [Convert]::FromBase64String($env:KEYSTORE.Trim()))
+          $lines = "storeFile=$("$folder\notveiasa.jks".Replace('\', '/'))", 'keyAlias=notveiasa', "password=$($env:PASSWORD.Trim())"
+          [IO.File]::WriteAllLines("$folder\keystore.properties", $lines)
+
+      # Los tests y clippy ya los pasa el otro trabajo.
+      - name: Compilar el .apk
+        shell: pwsh
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_17_X64
+          $env:NDK_HOME = "$env:ANDROID_HOME\ndk\$env:NDK_VERSION"
+          ./build-android.ps1 -SkipChecks
+
+      - name: Comprobar la firma
+        shell: pwsh
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_17_X64
+          & "$env:ANDROID_HOME\build-tools\37.0.0\apksigner.bat" verify --print-certs release\NotVEIASA.apk
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: release/NotVEIASA.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publicar la release
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # crear la release y subir los ficheros
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+
       - name: Publicar la release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          Copy-Item src-tauri/target/release/NotVEIASA.exe NotVEIASA.exe
-          $hash = (Get-FileHash NotVEIASA.exe -Algorithm SHA256).Hash.ToLower()
+          $files = 'NotVEIASA.exe', 'NotVEIASA.apk'
+          $hashes = $files | ForEach-Object { "- $($_): ``$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())``" }
           $notes = @(
             '## Descarga',
             '',
-            '**NotVEIASA.exe** no se instala: descárgalo y ábrelo. Funciona en Windows 10 y 11.',
+            '**Windows 10 y 11: NotVEIASA.exe.** No se instala: descárgalo y ábrelo. No está firmado, así que',
+            'Windows puede mostrar «Windows protegió su PC». Pulsa **Más información** y luego **Ejecutar de todas formas**.',
             '',
-            'El .exe no está firmado, así que Windows puede mostrar «Windows protegió su PC».',
-            'Pulsa **Más información** y luego **Ejecutar de todas formas**.',
+            '**Android 8 o posterior: NotVEIASA.apk.** Ábrelo en el móvil y permite instalar apps desde ahí. Si Play',
+            'Protect avisa de que no conoce la app, elige instalarla de todas formas.',
             '',
-            "SHA-256 de NotVEIASA.exe: ``$hash``"
-          ) -join "`n"
-          gh release create $env:GITHUB_REF_NAME NotVEIASA.exe --title "NotVEIASA $env:GITHUB_REF_NAME" --notes $notes
+            '## SHA-256',
+            ''
+          ) + $hashes -join "`n"
+          gh release create $env:GITHUB_REF_NAME @files --verify-tag --title "NotVEIASA $env:GITHUB_REF_NAME" --notes $notes

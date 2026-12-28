@@ -1,4 +1,4 @@
-// Pestaña "Configuración": formulario, estaciones y botones Guardar / Probar.
+// Pestaña "Configuración": formulario, estaciones y botón de guardar.
 // La validación definitiva la hace el backend; aquí solo se comprueba lo imprescindible para
 // poder enviar los datos (p. ej. que haya una fecha) y se muestran los errores junto a cada campo.
 
@@ -8,46 +8,32 @@ import {
   isValidationError,
   type Config,
   type FieldError,
+  type HourRange,
   type InspectionChoice,
   type SelectOption,
   type SiteCatalog,
   type Snapshot,
   type StationRef,
   type VehicleIdKind,
-  type WatcherStatus,
 } from './api';
-import { byId, h, toast } from './dom';
+import { byId, h, isAndroid, showErrors, toast } from './dom';
 import { formatDateTime, isoDate, normalizeText } from './format';
+import { isRunning, retainStations } from './status-tab';
 
 const NON_PERIODIC = 'noperiodica';
+/** Horas que se pueden elegir para la cita (las estaciones abren dentro de esta franja). */
+const FIRST_SLOT_HOUR = 7;
+const LAST_SLOT_HOUR = 22;
 const DEFAULT_VEHICLE_TYPES: SelectOption[] = [{ value: 'periodica', label: 'Periódica' }];
 const DEFAULT_TRAILER_TYPES: SelectOption[] = [
   { value: 'periodica', label: 'Periódica' },
   { value: NON_PERIODIC, label: 'No Periódica' },
 ];
 
-interface Deps {
-  showStatusTab: () => void;
-  getStatus: () => WatcherStatus;
-}
-
-let deps: Deps;
+/** El formulario tal como se guardó, para saber si hay cambios. */
+let savedForm = '';
 let catalog: SiteCatalog | null = null;
 const selected = new Map<number, StationRef>();
-
-// ---------------------------------------------------------------- errores por campo
-
-export function showErrors(errors: FieldError[]): void {
-  document.querySelectorAll('.field-error').forEach((p) => (p.textContent = ''));
-  document.querySelectorAll('.invalid').forEach((el) => el.classList.remove('invalid'));
-  for (const error of errors) {
-    const target = document.querySelector(`[data-error-for="${error.field}"]`);
-    if (target) target.textContent = [target.textContent, error.message].filter(Boolean).join(' ');
-    document.querySelectorAll(`[data-field="${error.field}"]`).forEach((el) => el.classList.add('invalid'));
-  }
-  const first = errors.length ? document.querySelector('.field-error:not(:empty)') : null;
-  first?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
 
 // ---------------------------------------------------------------- desplegables
 
@@ -102,9 +88,6 @@ function renderInspection(vehicle: InspectionChoice | null, trailer: InspectionC
     trailer?.subtype ?? null,
     'Elige una opción',
   );
-  byId('inspection-hint').textContent = options
-    ? ''
-    : 'Pulsa «Cargar estaciones» para ver todos los tipos de inspección que ofrece la web.';
   updateVisibility();
 }
 
@@ -127,6 +110,7 @@ function currentIdKind(): VehicleIdKind {
 // ---------------------------------------------------------------- estaciones
 
 function renderChips(): void {
+  updateUnsaved();
   const container = byId('selected-stations');
   const stations = [...selected.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
   if (stations.length === 0) {
@@ -195,17 +179,35 @@ function renderStationList(): void {
     );
     return [details];
   });
-  list.replaceChildren(...(groups.length ? groups : [h('p', { className: 'empty', text: '  No hay estaciones con ese nombre.' })]));
+  list.replaceChildren(...(groups.length ? groups : [h('p', { className: 'empty', text: 'No hay estaciones con ese nombre.' })]));
   updateGroupCounts();
 }
 
 function renderCatalogInfo(): void {
   if (!catalog) return;
   const count = catalog.provinces.reduce((n, p) => n + p.stations.length, 0);
-  byId('catalog-info').textContent = `${count} estaciones cargadas de la web el ${formatDateTime(catalog.loadedAt)}. Marca las que te vengan bien.`;
+  byId('catalog-info').textContent = `Marca las que te vengan bien. ${count} estaciones, lista cargada: ${formatDateTime(catalog.loadedAt)}.`;
+  byId('load-stations').textContent = 'Actualizar lista';
 }
 
 // ---------------------------------------------------------------- formulario
+
+/** Rellena un desplegable de horas en punto. La opción vacía es «cualquier hora». */
+function fillHours(id: string, value: string | undefined): void {
+  const hours = Array.from({ length: LAST_SLOT_HOUR - FIRST_SLOT_HOUR + 1 }, (_, i) =>
+    `${String(FIRST_SLOT_HOUR + i).padStart(2, '0')}:00`,
+  );
+  const select = byId<HTMLSelectElement>(id);
+  select.replaceChildren(new Option('Cualquier hora', ''), ...hours.map((hour) => new Option(hour, hour)));
+  select.value = value && hours.includes(value) ? value : '';
+}
+
+/** Franja elegida para la cita. Si solo se indica un extremo, el otro queda abierto. */
+function readSlotHours(): HourRange | null {
+  const from = byId<HTMLSelectElement>('slot-from').value;
+  const to = byId<HTMLSelectElement>('slot-to').value;
+  return from || to ? { from: from || '00:00', to: to || '23:59' } : null;
+}
 
 /** Lee el formulario. `errors` contiene solo lo que impide enviarlo al backend. */
 function readForm(): { config: Config; errors: FieldError[] } {
@@ -240,7 +242,9 @@ function readForm(): { config: Config; errors: FieldError[] } {
       ? { plate: value('trailer-plate'), inspection: choiceFrom(byId('trailer-kind'), byId('trailer-subtype')) }
       : null,
     stations: [...selected.values()],
+    startDate: value('start-date') || null,
     deadline,
+    slotHours: readSlotHours(),
     intervalMinutes: Number.isFinite(interval) ? Math.round(interval) : 0,
     activeHours: activeOn && from && to ? { from, to } : null,
     autostart: byId<HTMLInputElement>('autostart').checked,
@@ -265,6 +269,10 @@ function fillForm(config: Config | null, snapshot: Snapshot): void {
   renderChips();
   renderStationList();
 
+  byId<HTMLInputElement>('start-date').value = config?.startDate ?? '';
+  byId<HTMLInputElement>('start-date').min = isoDate(new Date());
+  fillHours('slot-from', config?.slotHours?.from);
+  fillHours('slot-to', config?.slotHours?.to);
   byId<HTMLInputElement>('deadline').value = config?.deadline ?? '';
   byId<HTMLInputElement>('deadline').min = isoDate(new Date());
   byId<HTMLInputElement>('interval').value = String(config?.intervalMinutes ?? snapshot.defaultIntervalMinutes);
@@ -276,6 +284,15 @@ function fillForm(config: Config | null, snapshot: Snapshot): void {
   updateVisibility();
 }
 
+function updateUnsaved(): void {
+  byId('unsaved').textContent = savedForm && JSON.stringify(readForm().config) !== savedForm ? 'Cambios sin guardar' : '';
+}
+
+function markSaved(): void {
+  savedForm = JSON.stringify(readForm().config);
+  updateUnsaved();
+}
+
 function showBanner(snapshot: Snapshot): void {
   const banner = byId('config-banner');
   banner.classList.remove('error');
@@ -284,7 +301,7 @@ function showBanner(snapshot: Snapshot): void {
     banner.classList.add('error');
   } else if (!snapshot.config) {
     banner.textContent =
-      'Bienvenido. 1) Escribe la matrícula y el bastidor (o la fecha de matriculación). 2) Pulsa «Cargar estaciones» y marca las que te interesen. 3) Elige la fecha límite y pulsa «Guardar». Después, inicia el vigilante.';
+      'Te aviso cuando haya cita para la ITV. Dime qué vehículo es, qué estaciones te vienen bien y hasta qué día.';
   } else if (snapshot.configErrors.length) {
     banner.textContent = 'La configuración guardada necesita cambios antes de poder vigilar. Revisa los campos marcados.';
     banner.classList.add('error');
@@ -328,6 +345,7 @@ async function loadStations(): Promise<void> {
   }
 }
 
+/** Solo guarda: la búsqueda se inicia en «Estado». */
 async function save(): Promise<void> {
   const { config, errors } = readForm();
   if (errors.length) {
@@ -339,27 +357,11 @@ async function save(): Promise<void> {
     const result = await api.saveConfig(config);
     showErrors([]);
     byId('config-banner').hidden = true;
-    fillSelectsFromSaved(result.config);
-    if (result.warning) {
-      toast(result.warning, 'error');
-      return;
-    }
-    const state = deps.getStatus().state;
-    if (state === 'active' || state === 'error') {
-      toast('Configuración guardada. El vigilante ya usa los nuevos datos.');
-    } else {
-      toast('Configuración guardada.', 'info', {
-        label: 'Iniciar vigilante',
-        run: async () => {
-          try {
-            await api.start();
-            deps.showStatusTab();
-          } catch (e) {
-            toast(errorMessage(e), 'error');
-          }
-        },
-      });
-    }
+    showNormalized(result.config);
+    retainStations(result.config.stations.map((s) => s.id));
+    markSaved();
+    if (result.warning) toast(result.warning, 'error');
+    else toast(isRunning() ? 'Guardado. La búsqueda ya usa los nuevos datos.' : 'Guardado. Para buscar cita, pulsa «Iniciar» en Estado.');
   } catch (e) {
     if (isValidationError(e)) showErrors(e.errors);
     toast(errorMessage(e), 'error');
@@ -367,34 +369,17 @@ async function save(): Promise<void> {
 }
 
 /** Refleja la normalización del backend (p. ej. matrícula en mayúsculas). */
-function fillSelectsFromSaved(config: Config): void {
+function showNormalized(config: Config): void {
   byId<HTMLInputElement>('plate').value = config.vehicle.plate;
   byId<HTMLInputElement>('vin').value = config.vehicle.vin ?? '';
   if (config.trailer) byId<HTMLInputElement>('trailer-plate').value = config.trailer.plate;
 }
 
-async function testNow(): Promise<void> {
-  const { config, errors } = readForm();
-  if (errors.length) {
-    showErrors(errors);
-    toast('Revisa los campos marcados en rojo.', 'error');
-    return;
-  }
-  try {
-    await api.checkNow(config);
-    showErrors([]);
-    deps.showStatusTab();
-    toast('Comprobando… los resultados irán apareciendo en la tabla.');
-  } catch (e) {
-    if (isValidationError(e)) showErrors(e.errors);
-    toast(errorMessage(e), 'error');
-  }
-}
-
 async function testNotification(): Promise<void> {
   try {
     await api.testNotification();
-    toast('Notificación enviada. Si no la ves, revisa las notificaciones de Windows y el modo «No molestar».');
+    const where = isAndroid ? 'de NotVEIASA en los ajustes del móvil' : 'de Windows';
+    toast(`Notificación enviada. Si no la ves, revisa las notificaciones ${where} y el modo «No molestar».`);
   } catch (e) {
     toast(errorMessage(e), 'error');
   }
@@ -402,13 +387,16 @@ async function testNotification(): Promise<void> {
 
 // ---------------------------------------------------------------- inicio
 
-export function initConfigTab(snapshot: Snapshot, dependencies: Deps): void {
-  deps = dependencies;
+export function initConfigTab(snapshot: Snapshot): void {
+  if (isAndroid) byId('autostart-label').textContent = 'Seguir buscando al reiniciar el móvil';
   catalog = snapshot.catalog;
   fillForm(snapshot.config, snapshot);
   renderCatalogInfo();
   showBanner(snapshot);
   if (snapshot.configErrors.length) showErrors(snapshot.configErrors);
+
+  markSaved();
+  byId('tab-config').addEventListener('input', updateUnsaved);
 
   document.querySelectorAll('input[name="id-kind"]').forEach((r) => r.addEventListener('change', updateVisibility));
   for (const id of ['inspection-kind', 'trailer-kind', 'trailer-enabled', 'active-hours-enabled']) {
@@ -417,7 +405,6 @@ export function initConfigTab(snapshot: Snapshot, dependencies: Deps): void {
   byId('station-search').addEventListener('input', renderStationList);
   byId('load-stations').addEventListener('click', () => withButton('load-stations', loadStations));
   byId('save').addEventListener('click', () => withButton('save', save));
-  byId('test-now').addEventListener('click', () => withButton('test-now', testNow));
   byId('test-notification').addEventListener('click', () => withButton('test-notification', testNotification));
 }
 

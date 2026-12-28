@@ -31,9 +31,18 @@ export interface StationRef {
   province: string;
 }
 
-export interface ActiveHours {
+export interface HourRange {
   from: string; // HH:MM
   to: string;
+}
+
+/** Datos que pide la web para confirmar la cita (reserva asistida). */
+export interface BookingContact {
+  name: string;
+  surname: string;
+  postalCode: string;
+  phone: string;
+  email: string;
 }
 
 export interface Config {
@@ -41,9 +50,13 @@ export interface Config {
   inspection: InspectionChoice;
   trailer: Trailer | null;
   stations: StationRef[];
-  deadline: string; // AAAA-MM-DD
+  startDate: string | null; // AAAA-MM-DD
+  deadline: string;
+  /** Horas a las que interesa la cita. */
+  slotHours: HourRange | null;
   intervalMinutes: number;
-  activeHours: ActiveHours | null;
+  /** Horas a las que se consulta la web. */
+  activeHours: HourRange | null;
   autostart: boolean;
 }
 
@@ -113,6 +126,37 @@ export interface SiteCatalog {
   provinces: ProvinceStations[];
 }
 
+/** Cita ya reservada. */
+export interface Appointment {
+  locator: string;
+  plate: string;
+  station: string;
+  date: string; // AAAA-MM-DD
+  time: string; // HH:MM:SS
+}
+
+/** Reserva en curso (ver booking.rs). */
+export interface BookingView {
+  /** La cita que se está cambiando. `null` = reserva nueva. */
+  current: Appointment | null;
+  stations: StationRef[];
+  stationId: number | null;
+  /** `null` = la estación elegida no tiene citas. */
+  offer: {
+    station: string;
+    date: string;
+    time: string;
+    times: string[];
+    /** Operación que pide la web; la resuelve la persona. */
+    question: string;
+    fits: boolean;
+  } | null;
+}
+
+export type ConfirmResult =
+  | { kind: 'confirmed'; appointment: Appointment }
+  | { kind: 'retry'; message: string; view: BookingView };
+
 export interface Snapshot {
   version: string;
   config: Config | null;
@@ -122,10 +166,12 @@ export interface Snapshot {
   stations: StationResult[];
   alerts: AlertRecord[];
   catalog: SiteCatalog | null;
+  appointment: Appointment | null;
   autostart: boolean;
+  /** Datos de contacto guardados. */
+  contact: BookingContact | null;
   defaultIntervalMinutes: number;
   minIntervalMinutes: number;
-  bookingUrl: string;
 }
 
 export interface SaveResult {
@@ -153,7 +199,7 @@ export function errorMessage(e: unknown): string {
     if (err.kind === 'failed') return err.message;
     if (err.kind === 'validation') return 'Revisa los campos marcados en rojo.';
   }
-  return 'Error inesperado. Consulta el registro.';
+  return 'Error inesperado. Inténtalo otra vez.';
 }
 
 export const api = {
@@ -161,12 +207,27 @@ export const api = {
   saveConfig: (config: Config) => invoke<SaveResult>('save_config', { config }),
   loadCatalog: (vehicle: Vehicle, inspection: InspectionChoice | null, trailer: Trailer | null) =>
     invoke<SiteCatalog>('load_site_catalog', { vehicle, inspection, trailer }),
-  start: () => invoke<void>('start_watcher'),
+  start: (contact: BookingContact | null) => invoke<void>('start_watcher', { contact }),
+  /** Cambia los datos de la reserva asistida (`null` = solo avisar). */
+  saveContact: (contact: BookingContact | null) => invoke<void>('save_contact', { contact }),
   pause: () => invoke<void>('pause_watcher'),
-  checkNow: (config: Config | null) => invoke<void>('check_now', { config }),
+  checkNow: () => invoke<void>('check_now'),
+  /** Estación con un hueco cuya reserva hay que preparar ya. Solo la devuelve una vez. */
+  takeBookingRequest: () => invoke<number | null>('take_booking_request'),
+  /** Sin estación, prepara el cambio de la cita guardada. */
+  startBooking: (stationId: number | null) => invoke<BookingView>('start_booking', { stationId }),
+  chooseStation: (stationId: number) => invoke<BookingView>('choose_station', { stationId }),
+  chooseTime: (time: string) => invoke<BookingView>('choose_time', { time }),
+  confirmBooking: (answer: string) => invoke<ConfirmResult>('confirm_booking', { answer }),
+  saveAppointment: (locator: string) => invoke<void>('save_appointment', { locator }),
+  /** `false` = la web ya no la tiene y se ha quitado de la app. */
+  refreshAppointment: () => invoke<boolean>('refresh_appointment'),
+  forgetAppointment: () => invoke<void>('forget_appointment'),
+  cancelAppointment: () => invoke<void>('cancel_appointment'),
+  closeBooking: () => invoke<void>('close_booking'),
   testNotification: () => invoke<void>('test_notification'),
-  openLogs: () => invoke<void>('open_logs_folder'),
-  logTail: (lines: number) => invoke<string[]>('get_log_tail', { lines }),
+  /** Borra todo lo guardado en este equipo. No anula la cita en la web. */
+  wipeData: () => invoke<void>('wipe_data'),
 };
 
 export const events = {
@@ -175,6 +236,10 @@ export const events = {
   onStation: (cb: (r: StationResult) => void): Promise<UnlistenFn> =>
     listen<StationResult>('station-updated', (e) => cb(e.payload)),
   onAlert: (cb: (a: AlertRecord) => void): Promise<UnlistenFn> => listen<AlertRecord>('alert-sent', (e) => cb(e.payload)),
+  /** Hay que preparar una reserva: `takeBookingRequest` dice en qué estación. */
+  onBookingRequested: (cb: () => void): Promise<UnlistenFn> => listen('booking-requested', cb),
+  onAppointment: (cb: (a: Appointment | null) => void): Promise<UnlistenFn> =>
+    listen<Appointment | null>('appointment-changed', (e) => cb(e.payload)),
   onCatalogProgress: (cb: (p: CatalogProgress) => void): Promise<UnlistenFn> =>
     listen<CatalogProgress>('catalog-progress', (e) => cb(e.payload)),
 };

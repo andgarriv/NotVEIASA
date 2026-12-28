@@ -1,6 +1,6 @@
 [package]
 name = "itv-watcher"
-version = "0.1.0"
+version = "0.2.0"
 description = "Vigilante de citas ITV (itvcita.com)"
 license = "MIT"
 edition = "2024"
@@ -17,9 +17,6 @@ tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
 tauri = { version = "2.13.1", features = ["tray-icon", "image-png"] }
-tauri-plugin-autostart = "2.7.0"
-tauri-plugin-single-instance = "2.5.5"
-tauri-plugin-opener = "2.7.3"
 tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "cookies", "form", "query", "charset", "http2"] }
 scraper = "0.29"
@@ -32,13 +29,21 @@ tracing-subscriber = { version = "0.3", features = ["fmt", "std", "chrono"] }
 tracing-appender = "0.2"
 thiserror = "2"
 rand = "0.10"
-directories = "6"
 async-trait = "0.1"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications", "Foundation"] }
+tauri-plugin-autostart = "2.7.0"
+tauri-plugin-single-instance = "2.5.5"
+directories = "6"
+windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications", "Foundation", "Win32_Foundation", "Win32_Security_Cryptography"] }
 # Registro del nombre/icono de la app para las notificaciones (ya lo usa el plugin de autoarranque).
 windows-registry = "0.6"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# Llamadas entre Rust y Kotlin (la misma versión que usa Tauri).
+jni = "0.21"
+# Certificados raíz incluidos en la app: el verificador del sistema necesitaría otro componente en Kotlin.
+webpki-root-certs = "1"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "test-util"] }

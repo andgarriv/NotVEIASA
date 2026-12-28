@@ -1,0 +1,10 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "identifier": "es.notveiasa.app",
+  "app": {
+    "windows": [{ "label": "main", "title": "NotVEIASA" }]
+  },
+  "bundle": {
+    "android": { "minSdkVersion": 26 }
+  }
+}

@@ -56,10 +56,14 @@ pub struct AlertRecord {
 pub mod keys {
     /// "1" si el usuario quiere el vigilante en marcha (se recuerda entre arranques).
     pub const WATCHER_ENABLED: &str = "watcher_enabled";
+    /// Lo que el vigilante recuerda entre arranques, en JSON.
+    pub const WATCHER_MEMORY: &str = "watcher_memory";
     /// "1" cuando ya se avisó de que la app sigue en la bandeja al cerrar la ventana.
     pub const TRAY_NOTICE_SHOWN: &str = "tray_notice_shown";
     /// Catálogo de la web (tipos de inspección y estaciones) en JSON.
     pub const SITE_CATALOG: &str = "site_catalog";
+    /// Cita ya reservada, en JSON (vacío = ninguna).
+    pub const APPOINTMENT: &str = "appointment";
 }
 
 pub struct Store {
@@ -273,6 +277,17 @@ impl Store {
         Ok(())
     }
 
+    /// Borra todo, también del fichero (`VACUUM` quita los restos de las filas borradas).
+    pub fn clear(&self) -> Result<(), StoreError> {
+        self.conn()?.execute_batch(
+            "BEGIN;
+             DELETE FROM station_status; DELETE FROM alerts; DELETE FROM current_alerts; DELETE FROM kv;
+             COMMIT;
+             VACUUM;",
+        )?;
+        Ok(())
+    }
+
     pub fn get(&self, key: &str) -> Result<Option<String>, StoreError> {
         Ok(self
             .conn()?
@@ -361,5 +376,9 @@ mod tests {
         assert!(!store.get_flag(keys::WATCHER_ENABLED));
         store.set_flag(keys::WATCHER_ENABLED, true).unwrap();
         assert!(store.get_flag(keys::WATCHER_ENABLED));
+        store.set_current_alert(207, Some(slot(19, 7, 59))).unwrap();
+        store.clear().unwrap();
+        assert_eq!(store.current_alert(207).unwrap(), None);
+        assert_eq!(store.get(keys::WATCHER_ENABLED).unwrap(), None);
     }
 }

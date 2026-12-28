@@ -1,22 +1,22 @@
-// Tema claro/oscuro: automático (el de Windows), claro u oscuro. Se guarda en este equipo.
+// Tema claro/oscuro. De primeras es automático (el del sistema); al pulsar el botón se alterna solo
+// entre claro y oscuro, y la elección se guarda en este equipo.
 //
 // El tema de Windows se pregunta a Tauri al abrir, y no a `prefers-color-scheme`: WebView2
 // guarda en su carpeta de datos el último tema que se le aplicó, así que esa consulta no es
 // fiable. Después se aplica siempre un tema explícito a la ventana (barra de título incluida) y
-// a la página. public/theme.js pinta con el último tema usado para que no parpadee al abrir.
+// a la página. En Android es al revés: Tauri no sabe el tema y la consulta sí es fiable. public/theme.js pinta con el último tema usado para que no parpadee al abrir.
 
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { byId } from './dom';
+import { byId, isAndroid } from './dom';
 
 type ThemeMode = 'system' | 'light' | 'dark';
 type Theme = 'light' | 'dark';
 
 const MODE_KEY = 'notveiasa-theme';
 const LAST_THEME_KEY = 'notveiasa-theme-actual';
-const ORDER: ThemeMode[] = ['system', 'light', 'dark'];
 
 const LABELS: Record<ThemeMode, string> = {
-  system: 'Tema automático (el de Windows)',
+  system: `Tema automático (el ${isAndroid ? 'del móvil' : 'de Windows'})`,
   light: 'Tema claro',
   dark: 'Tema oscuro',
 };
@@ -30,8 +30,8 @@ const ICONS: Record<ThemeMode, string> = {
   dark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.2A8.5 8.5 0 1 1 9.8 4a6.8 6.8 0 0 0 10.2 10.2z"/></svg>',
 };
 
-/** Tema de Windows al abrir la app (antes de forzar ninguno). */
-let windowsTheme: Theme = 'light';
+/** Tema del sistema al abrir la app (antes de forzar ninguno). */
+let systemTheme: Theme = 'light';
 
 function read(key: string): string | null {
   try {
@@ -54,8 +54,13 @@ function savedMode(): ThemeMode {
   return value === 'light' || value === 'dark' ? value : 'system';
 }
 
+/** El contrario del que se ve ahora, para que cada clic cambie algo. */
+function nextTheme(): Theme {
+  return document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+}
+
 function apply(mode: ThemeMode): void {
-  const theme: Theme = mode === 'system' ? windowsTheme : mode;
+  const theme: Theme = mode === 'system' ? systemTheme : mode;
   document.documentElement.dataset.theme = theme;
   write(LAST_THEME_KEY, theme);
   getCurrentWindow()
@@ -63,22 +68,40 @@ function apply(mode: ThemeMode): void {
     .catch(() => undefined);
 
   const button = byId<HTMLButtonElement>('theme-toggle');
-  const next = ORDER[(ORDER.indexOf(mode) + 1) % ORDER.length];
+  const next = nextTheme();
   button.innerHTML = ICONS[mode];
   const nextLabel = LABELS[next].charAt(0).toLowerCase() + LABELS[next].slice(1);
   button.title = `${LABELS[mode]}. Pulsa para cambiar a: ${nextLabel}.`;
   button.setAttribute('aria-label', button.title);
 }
 
+/** Olvida el tema elegido y vuelve al del sistema (se aplica al recargar la página). */
+export async function resetTheme(): Promise<void> {
+  try {
+    localStorage.removeItem(MODE_KEY);
+    localStorage.removeItem(LAST_THEME_KEY);
+  } catch {
+    // Sin almacenamiento no hay nada que olvidar.
+  }
+  await getCurrentWindow()
+    .setTheme(null)
+    .catch(() => undefined);
+}
+
+async function readSystemTheme(): Promise<Theme> {
+  if (isAndroid) return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return (await getCurrentWindow().theme()) === 'dark' ? 'dark' : 'light';
+}
+
 export async function initTheme(): Promise<void> {
   try {
-    windowsTheme = (await getCurrentWindow().theme()) === 'dark' ? 'dark' : 'light';
+    systemTheme = await readSystemTheme();
   } catch {
-    windowsTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    systemTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
   }
   apply(savedMode());
   byId('theme-toggle').addEventListener('click', () => {
-    const next = ORDER[(ORDER.indexOf(savedMode()) + 1) % ORDER.length];
+    const next = nextTheme();
     write(MODE_KEY, next);
     apply(next);
   });

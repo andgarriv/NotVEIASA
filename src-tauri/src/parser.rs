@@ -98,6 +98,8 @@ pub enum SiteProblem {
     GenericError,
     /// Errores de validación de un formulario (`div.mensaje.error li`).
     FormError(String),
+    /// El vehículo ya tiene cita: la web solo deja modificarla o anularla con su localizador.
+    HasAppointment,
     /// Página "Notificación" con un aviso (`div.mensaje.aviso`), p. ej. vehículo no registrado.
     Notice(String),
 }
@@ -139,7 +141,7 @@ pub fn looks_like_html(body: &str) -> bool {
 }
 
 /// ¿Hay un CAPTCHA o comprobación anti-bots? No cuenta el CAPTCHA matemático de la página de
-/// confirmación de cita (`jcaptchaResponse`), que es normal y nunca se rellena.
+/// confirmación de cita (`jcaptchaResponse`), que es normal y lo resuelve la persona.
 pub fn has_captcha(html: &str) -> bool {
     const CAPTCHA_MARKERS: [&str; 6] = [
         "g-recaptcha",
@@ -165,6 +167,12 @@ pub fn site_problem(html: &str) -> Option<SiteProblem> {
         return Some(SiteProblem::GenericError);
     }
 
+    if let Ok(s) = sel("p.mensaje") {
+        if doc.select(&s).any(|p| text_of(p).starts_with("Existe una cita para la matrícula")) {
+            return Some(SiteProblem::HasAppointment);
+        }
+    }
+
     if let Ok(s) = sel("div.mensaje.aviso") {
         let notices: Vec<String> = doc.select(&s).map(text_of).filter(|t| !t.is_empty()).collect();
         if !notices.is_empty() {
@@ -176,6 +184,14 @@ pub fn site_problem(html: &str) -> Option<SiteProblem> {
         let errors: Vec<String> = doc.select(&s).map(text_of).filter(|t| !t.is_empty()).collect();
         if !errors.is_empty() {
             return Some(SiteProblem::FormError(dedup_join(errors)));
+        }
+    }
+
+    // Avisos sin clase propia, p. ej. "La caducidad o plazo de validez de la inspección es muy posterior…".
+    if let Ok(s) = sel("div.mensaje li") {
+        let notices: Vec<String> = doc.select(&s).map(text_of).filter(|t| !t.is_empty()).collect();
+        if !notices.is_empty() {
+            return Some(SiteProblem::Notice(dedup_join(notices)));
         }
     }
     None
@@ -247,6 +263,110 @@ pub fn parse_proposal(html: &str) -> Result<Proposal, ParseError> {
         .collect();
 
     Ok(Proposal { station_name, station_id, date, first_time, times, vehicle_type })
+}
+
+/// Datos de una cita ya reservada (página "Consulta de Citas").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppointmentDetails {
+    pub station: String,
+    pub date: NaiveDate,
+    pub time: NaiveTime,
+}
+
+/// `None` = la web no tiene ninguna cita con esos datos (p. ej. porque se ha anulado).
+pub fn parse_appointment(html: &str) -> Result<Option<AppointmentDetails>, ParseError> {
+    let doc = Html::parse_document(html);
+    if doc.select(&sel("div.mensaje")?).any(|m| text_of(m).starts_with("No existen citas")) {
+        return Ok(None);
+    }
+    let (rows, header, cell) = (sel("table.propuesta tr")?, sel("th")?, sel("td")?);
+    let value = |title: &'static str| {
+        doc.select(&rows)
+            .find(|row| row.select(&header).any(|th| text_of(th).starts_with(title)))
+            .and_then(|row| row.select(&cell).next())
+            .map(text_of)
+            .ok_or(ParseError::Missing(title))
+    };
+    let (station, day, time) = (value("Estación elegida")?, value("Fecha elegida")?, value("Hora elegida")?);
+    Ok(Some(AppointmentDetails {
+        station,
+        date: parse_spanish_date(&day).ok_or(ParseError::Invalid { what: "la fecha de la cita", value: day })?,
+        time: parse_hhmm(&time).ok_or(ParseError::Invalid { what: "la hora de la cita", value: time })?,
+    }))
+}
+
+/// Campos de un formulario tal como los enviaría el navegador.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FormFields(pub Vec<(String, String)>);
+
+impl FormFields {
+    pub fn get(&self, name: &str) -> Option<&str> {
+        self.0.iter().find(|(n, _)| n == name).map(|(_, value)| value.as_str())
+    }
+
+    pub fn set(&mut self, name: &str, value: &str) {
+        self.remove(&[name]);
+        self.0.push((name.into(), value.into()));
+    }
+
+    pub fn remove(&mut self, names: &[&str]) {
+        self.0.retain(|(name, _)| !names.contains(&name.as_str()));
+    }
+}
+
+fn read_fields(form: ElementRef<'_>) -> Result<FormFields, ParseError> {
+    let (controls, option) = (sel("input, select, textarea")?, sel("option")?);
+    let mut fields = Vec::new();
+    for control in form.select(&controls) {
+        let attr = |name| control.value().attr(name);
+        let Some(name) = attr("name").filter(|_| attr("disabled").is_none()) else { continue };
+        let value = match control.value().name() {
+            "select" => {
+                let options: Vec<_> = control.select(&option).collect();
+                let chosen = options.iter().find(|o| o.value().attr("selected").is_some()).or(options.first());
+                let Some(chosen) = chosen else { continue };
+                chosen.value().attr("value").map_or_else(|| text_of(*chosen), str::to_string)
+            }
+            "textarea" => control.text().collect(),
+            _ => match attr("type").unwrap_or("text").to_lowercase().as_str() {
+                "button" | "submit" | "reset" | "image" | "file" => continue,
+                "checkbox" | "radio" if attr("checked").is_none() => continue,
+                "checkbox" | "radio" => attr("value").unwrap_or("on").to_string(),
+                _ => attr("value").unwrap_or_default().to_string(),
+            },
+        };
+        fields.push((name.to_string(), value));
+    }
+    Ok(FormFields(fields))
+}
+
+/// Campos del formulario que indica `css`.
+pub fn parse_form(html: &str, css: &'static str) -> Result<FormFields, ParseError> {
+    let doc = Html::parse_document(html);
+    let form = doc.select(&sel(css)?).next().ok_or(ParseError::Missing(css))?;
+    read_fields(form)
+}
+
+/// Campos del formulario que contiene el botón `css`.
+pub fn parse_form_with(html: &str, css: &'static str) -> Result<FormFields, ParseError> {
+    let doc = Html::parse_document(html);
+    let button = doc.select(&sel(css)?).next().ok_or(ParseError::Missing(css))?;
+    let form = button.ancestors().filter_map(ElementRef::wrap).find(|el| el.value().name() == "form");
+    read_fields(form.ok_or(ParseError::Missing("el formulario del botón"))?)
+}
+
+/// Valor del desplegable de horas para la hora visible `time` (no coinciden, ver `docs/flujo.md`).
+pub fn hour_value(html: &str, time: NaiveTime) -> Option<String> {
+    let doc = Html::parse_document(html);
+    let hours = options(&doc, "form[name='citaPaso4Form'] select[name='horasCita'] option", true).ok()?;
+    hours.into_iter().find(|o| parse_hhmm(&o.label) == Some(time)).map(|o| o.value)
+}
+
+/// Localizador de la cita recién confirmada. La web lo enseña en una casilla de solo lectura.
+pub fn parse_locator(html: &str) -> Option<String> {
+    let doc = Html::parse_document(html);
+    let code = attr(&doc, ".localizador input[readonly]", "value").ok()??.trim().to_string();
+    (code.len() == 4 && code.chars().all(|c| c.is_ascii_alphanumeric())).then_some(code)
 }
 
 /// Lista de estaciones (una página del listado paginado).

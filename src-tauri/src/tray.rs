@@ -4,12 +4,13 @@
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{AppHandle, Manager, UserAttentionType, Wry};
 
 use crate::commands::AppState;
 use crate::worker::{WatcherState, WatcherStatus, WorkerCommand};
 
 pub const TRAY_ID: &str = "main";
+pub const MAIN_WINDOW: &str = "main";
 const BASE_ICON: &[u8] = include_bytes!("../icons/32x32.png");
 
 /// Elementos del menú que cambian con el estado.
@@ -18,10 +19,18 @@ pub struct TrayMenu {
 }
 
 pub fn show_main_window(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
+    }
+}
+
+/// Pone la ventana delante y hace parpadear su icono en la barra de tareas.
+pub fn call_attention(app: &AppHandle) {
+    show_main_window(app);
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        let _ = window.request_user_attention(Some(UserAttentionType::Critical));
     }
 }
 
@@ -57,7 +66,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => show_main_window(app),
             "toggle" => toggle(app),
-            "check" => send(app, WorkerCommand::CheckNow(None)),
+            "check" => send(app, WorkerCommand::CheckNow),
             "quit" => {
                 tracing::info!("Saliendo de NotVEIASA");
                 app.exit(0);

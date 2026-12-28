@@ -1,0 +1,35 @@
+<!-- Respuesta del Paso 2 si el vehículo ya tiene cita (2026-12-27). Recreada con datos inventados. -->
+<html>
+<body>
+<div class="top_cuerpo">
+  <h2>Datos de la cita que se va a anular o modificar:</h2>
+</div>
+<div class="contenido">
+  <form name="citaCanceladaForm" id="formulario" method="post" action="/cancelarCita.do" class="formulario"><div><input type="hidden" name="org.apache.struts.taglib.html.TOKEN" value="00000000000000000000000000000000"></div>
+    <p class="mensaje">Existe una cita para la matr&iacute;cula introducida, para anularla o modificarla, introduzca el c&oacute;digo localizador y, a continuaci&oacute;n, seleccione la opci&oacute;n deseada en la parte inferior de la pantalla.</p>
+    <h3>Datos de la Cita</h3>
+    <input type="hidden" name="id" value="100000000">
+    <input type="hidden" name="estacion" value="ITV SEVILLA - Pol. Inds. El Pino">
+    <input type="hidden" name="idEstacion" value="207">
+    <input type="hidden" name="fechaCita" value="martes, 19 enero, 2027">
+    <input type="hidden" name="horaCita" value="11:23">
+    <input type="hidden" name="matricula" value="0000BBB">
+    <table class="propuesta">
+      <tbody>
+        <tr><th scope="row">Estaci&oacute;n elegida:</th><td>ITV SEVILLA - Pol. Inds. El Pino</td></tr>
+        <tr><th scope="row">Fecha elegida:</th><td> martes, 19 enero, 2027</td></tr>
+        <tr><th scope="row">Hora elegida:</th><td>11:23</td></tr>
+        <tr><th scope="row">Tipo de inspecci&oacute;n:</th><td>INSPECCI&Oacute;N PERI&Oacute;DICA</td></tr>
+        <tr><th scope="row">Matr&iacute;cula:</th><td>0000BBB</td></tr>
+      </tbody>
+    </table>
+    <h3>C&oacute;digo localizador:<span class="rojo">*</span> <input type="text" name="localizador" id="localizador" size="5" maxlength="4"/> </h3>
+    <div class="botonera">
+      <input type="button" value="Volver" onclick="redirigeInicio()" class="izq" />
+      <input type="submit" onclick="enviarCargando('formulario');" value="Confirmar anulaci&oacute;n" class="largo derecha"/>
+      <input type="button" value="Modificar cita" onclick="modificaCita()" class="largo derecha"/>
+    </div>
+  </form>
+</div>
+</body>
+</html>

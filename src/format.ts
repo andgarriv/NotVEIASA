@@ -1,6 +1,6 @@
 // Formato de fechas y horas en español.
 
-const weekday = new Intl.DateTimeFormat('es-ES', { weekday: 'short' });
+const dayFormat = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 
 /** "2027-01-19" → Date local (sin desfase de zona horaria). */
 export function parseDate(iso: string): Date {
@@ -8,12 +8,12 @@ export function parseDate(iso: string): Date {
   return new Date(y, (m ?? 1) - 1, d ?? 1);
 }
 
-/** "2027-01-19" → "mar 19/01/2027". */
+/** "2027-01-19" → "martes, 19 de enero" (con el año si no es el actual). */
 export function formatDate(iso: string | null): string {
   if (!iso) return '—';
   const date = parseDate(iso);
-  const day = weekday.format(date).replace('.', '');
-  return `${day} ${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+  const day = dayFormat.format(date);
+  return date.getFullYear() === new Date().getFullYear() ? day : `${day} de ${date.getFullYear()}`;
 }
 
 /** "07:59:00" → "07:59". */
@@ -21,12 +21,13 @@ export function formatTime(time: string | null): string {
   return time ? time.slice(0, 5) : '';
 }
 
-/** Fecha-hora RFC 3339 → "18/12 10:43". */
+/** Fecha-hora RFC 3339 → "hoy a las 10:43" o "18/12 a las 10:43". */
 export function formatDateTime(iso: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const day = isoDate(d) === isoDate(new Date()) ? 'hoy' : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+  return `${day} a las ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 /** Cuenta atrás legible: "12 min 05 s", "1 h 03 min". */

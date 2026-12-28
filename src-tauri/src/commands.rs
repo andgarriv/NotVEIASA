@@ -3,16 +3,17 @@
 //! Los errores llegan a la UI como `{ kind: "validation", errors: [...] }` (errores por campo)
 //! o `{ kind: "failed", message: "..." }` (mensaje listo para mostrar).
 
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
-use tauri_plugin_autostart::ManagerExt as _;
-use tauri_plugin_opener::OpenerExt as _;
 use tokio::sync::mpsc;
 
-use crate::client::{BOOKING_URL, SessionRequest, SiteClient, SiteError};
+use crate::appointment::{self, Appointment};
+use crate::booking::{BookingContact, BookingDesk};
+use crate::autostart;
+use crate::client::{SessionRequest, SiteClient, SiteError};
 use crate::config::{self, Config, FieldError, InspectionChoice, Trailer, Vehicle};
 use crate::logging;
 use crate::notifiers::{Notification, NotifierHub};
@@ -33,6 +34,9 @@ pub struct AppState {
     pub status: Arc<RwLock<WatcherStatus>>,
     pub client: Arc<dyn SiteClient>,
     pub notifier: NotifierHub,
+    pub booking: BookingDesk,
+    /// Datos para la reserva asistida (`None` = solo avisar).
+    pub contact: RwLock<Option<BookingContact>>,
     /// Evita dos cargas de estaciones a la vez.
     pub catalog_lock: tokio::sync::Mutex<()>,
 }
@@ -48,9 +52,35 @@ impl AppState {
         self.status.read().map(|s| s.clone()).unwrap_or_else(|_| WatcherStatus::initial())
     }
 
+    pub fn contact(&self) -> Option<BookingContact> {
+        self.contact.read().ok()?.clone()
+    }
+
+    /// Valida y guarda los datos de contacto (`None` los olvida).
+    fn set_contact(&self, contact: Option<BookingContact>) -> Result<(), CommandError> {
+        let contact = contact.map(|mut c| {
+            c.normalize();
+            c
+        });
+        let errors = contact.as_ref().map(BookingContact::validate).unwrap_or_default();
+        if !errors.is_empty() {
+            return Err(CommandError::Validation { errors });
+        }
+        // Si no se pueden guardar, siguen valiendo hasta salir de la app.
+        if let Err(e) = crate::contact::save(&self.paths.contact_file, contact.as_ref()) {
+            tracing::error!("No se pudieron guardar los datos de contacto: {e}");
+        }
+        if let Ok(mut guard) = self.contact.write() {
+            *guard = contact;
+        }
+        self.register_secrets(&[]);
+        Ok(())
+    }
+
     /// Datos personales a enmascarar en logs: los guardados más los que se estén probando.
     fn register_secrets(&self, extra: &[String]) {
         let mut secrets: Vec<String> = extra.to_vec();
+        secrets.extend(self.contact().iter().flat_map(BookingContact::secrets));
         if let Ok(guard) = self.config.read() {
             if let Some(config) = guard.as_ref() {
                 secrets.extend(config.secrets());
@@ -69,7 +99,7 @@ pub enum CommandError {
     Failed { message: String },
 }
 
-fn failed(message: impl Into<String>) -> CommandError {
+pub(crate) fn failed(message: impl Into<String>) -> CommandError {
     CommandError::Failed { message: message.into() }
 }
 
@@ -103,17 +133,20 @@ pub struct Snapshot {
     pub stations: Vec<StationResult>,
     pub alerts: Vec<AlertRecord>,
     pub catalog: Option<SiteCatalog>,
+    /// Cita ya reservada.
+    pub appointment: Option<Appointment>,
     pub autostart: bool,
+    /// Datos de contacto guardados.
+    pub contact: Option<BookingContact>,
     pub default_interval_minutes: u32,
     pub min_interval_minutes: u32,
-    pub booking_url: &'static str,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveResult {
     pub config: Config,
-    /// Aviso no bloqueante (p. ej. no se pudo cambiar el inicio con Windows).
+    /// Aviso no bloqueante (p. ej. no se pudo cambiar el inicio automático).
     pub warning: Option<String>,
 }
 
@@ -131,7 +164,7 @@ fn stored_catalog(store: &Store) -> Option<SiteCatalog> {
 }
 
 /// Mensaje para la UI. Si la web cambió, guarda la página para analizarla.
-fn site_error_message(paths: &AppPaths, error: &SiteError) -> String {
+pub(crate) fn site_error_message(paths: &AppPaths, error: &SiteError) -> String {
     if let SiteError::Structure { step, html, .. } = error {
         if !html.is_empty() {
             if let Err(e) = logging::save_debug_html(&paths.debug_dir, step, html) {
@@ -156,10 +189,11 @@ pub fn get_snapshot(app: AppHandle, state: State<'_, AppState>) -> Snapshot {
         stations: state.store.station_results().unwrap_or_default(),
         alerts: state.store.recent_alerts(20).unwrap_or_default(),
         catalog: stored_catalog(&state.store),
-        autostart: app.autolaunch().is_enabled().unwrap_or(false),
+        appointment: appointment::load(&state.store),
+        autostart: autostart::is_enabled(&app),
+        contact: state.contact(),
         default_interval_minutes: config::DEFAULT_INTERVAL_MINUTES,
         min_interval_minutes: config::MIN_INTERVAL_MINUTES,
-        booking_url: BOOKING_URL,
     }
 }
 
@@ -172,14 +206,12 @@ pub async fn save_config(app: AppHandle, state: State<'_, AppState>, config: Con
         return Err(CommandError::Validation { errors });
     }
     config::save(&state.paths.config_file, &config).map_err(|e| failed(e.to_string()))?;
-    logging::set_secrets(&config.secrets());
+    state.register_secrets(&config.secrets());
     tracing::info!("Configuración guardada ({} estaciones)", config.stations.len());
 
-    let autostart = app.autolaunch();
-    let result = if config.autostart { autostart.enable() } else { autostart.disable() };
-    let warning = result.err().map(|e| {
-        tracing::error!("Inicio con Windows: {e}");
-        format!("Configuración guardada, pero no se pudo cambiar el inicio con Windows: {e}")
+    let warning = autostart::set(&app, config.autostart).err().map(|e| {
+        tracing::error!("Inicio automático: {e}");
+        format!("Configuración guardada, pero {e}")
     });
 
     let ids: Vec<u32> = config.stations.iter().map(|s| s.id).collect();
@@ -194,7 +226,7 @@ pub async fn save_config(app: AppHandle, state: State<'_, AppState>, config: Con
     }
     state
         .worker
-        .send(WorkerCommand::ConfigChanged(Some(config.clone())))
+        .send(WorkerCommand::ConfigChanged(Some(Box::new(config.clone()))))
         .await
         .map_err(|_| failed("El vigilante no responde; reinicia la app."))?;
     Ok(SaveResult { config, warning })
@@ -230,7 +262,8 @@ pub async fn load_site_catalog(
 
     // Si el tipo de inspección elegido está incompleto se usa el que proponga la web.
     let inspection = inspection.filter(|c| !c.kind.is_empty() && (!c.needs_subtype() || c.subtype.is_some()));
-    let request = SessionRequest { vehicle, inspection, trailer };
+    let locator = appointment::upcoming(&state.store, &vehicle.plate).map(|a| a.locator);
+    let request = SessionRequest { vehicle, inspection, trailer, locator };
     let progress = |message: String, done: usize, total: usize| {
         let _ = app.emit("catalog-progress", CatalogProgress { message, done, total });
     };
@@ -262,12 +295,22 @@ pub async fn load_site_catalog(
     Ok(catalog)
 }
 
+/// Inicia el vigilante. Con `contact`, al encontrar un hueco se abre la reserva asistida.
 #[tauri::command]
-pub async fn start_watcher(state: State<'_, AppState>) -> Result<(), CommandError> {
+pub async fn start_watcher(state: State<'_, AppState>, contact: Option<BookingContact>) -> Result<(), CommandError> {
     if state.valid_config().is_none() {
         return Err(failed("Guarda primero una configuración válida."));
     }
+    state.set_contact(contact)?;
+    #[cfg(target_os = "android")]
+    crate::android::ask_permissions();
     send(&state, WorkerCommand::Start).await
+}
+
+/// Cambia los datos de la reserva asistida sin tocar el vigilante (`None` = solo avisar).
+#[tauri::command]
+pub async fn save_contact(state: State<'_, AppState>, contact: Option<BookingContact>) -> Result<(), CommandError> {
+    state.set_contact(contact)
 }
 
 #[tauri::command]
@@ -275,49 +318,54 @@ pub async fn pause_watcher(state: State<'_, AppState>) -> Result<(), CommandErro
     send(&state, WorkerCommand::Pause).await
 }
 
-/// Una pasada ahora. Con `config`, usa los datos del formulario aunque no estén guardados.
+/// Una pasada ahora con la configuración guardada.
 #[tauri::command]
-pub async fn check_now(state: State<'_, AppState>, config: Option<Config>) -> Result<(), CommandError> {
-    let command = match config {
-        Some(mut config) => {
-            config.normalize();
-            let errors = config.validate(Local::now().date_naive());
-            if !errors.is_empty() {
-                return Err(CommandError::Validation { errors });
-            }
-            state.register_secrets(&config.secrets());
-            WorkerCommand::CheckNow(Some(config))
-        }
-        None if state.valid_config().is_some() => WorkerCommand::CheckNow(None),
-        None => return Err(failed("Guarda primero una configuración válida.")),
-    };
+pub async fn check_now(state: State<'_, AppState>) -> Result<(), CommandError> {
+    if state.valid_config().is_none() {
+        return Err(failed("Guarda primero una configuración válida."));
+    }
     if state.current_status().checking {
         return Err(failed("Ya hay una comprobación en curso."));
     }
-    send(&state, command).await
+    send(&state, WorkerCommand::CheckNow).await
 }
 
 async fn send(state: &AppState, command: WorkerCommand) -> Result<(), CommandError> {
     state.worker.send(command).await.map_err(|_| failed("El vigilante no responde; reinicia la app."))
 }
 
+/// Estación cuya reserva hay que empezar en cuanto la interfaz pueda.
+static BOOKING_REQUEST: Mutex<Option<u32>> = Mutex::new(None);
+
+/// Pide a la interfaz que empiece una reserva. En Android puede llegar antes de que exista (al pulsar
+/// un aviso con la app cerrada): por eso se guarda y la interfaz la recoge.
+pub(crate) fn request_booking(app: Option<&AppHandle>, station_id: u32) {
+    if let Ok(mut request) = BOOKING_REQUEST.lock() {
+        *request = Some(station_id);
+    }
+    if let Some(app) = app {
+        let _ = app.emit("booking-requested", ());
+    }
+}
+
+#[tauri::command]
+pub fn take_booking_request() -> Option<u32> {
+    BOOKING_REQUEST.lock().ok()?.take()
+}
+
 #[tauri::command]
 pub async fn test_notification(state: State<'_, AppState>) -> Result<(), CommandError> {
     let notification = Notification {
         title: "Prueba de NotVEIASA".into(),
-        body: "Así se verán los avisos de citas.\nPulsa aquí para abrir la web de citas.".into(),
-        url: Some(BOOKING_URL.into()),
+        body: "Así se verán los avisos de citas.".into(),
+        alarm: false,
+        station: None,
     };
-    state.notifier.send(&notification).await.map_err(|e| failed(e.to_string()))
-}
-
-#[tauri::command]
-pub fn open_logs_folder(app: AppHandle, state: State<'_, AppState>) -> Result<(), CommandError> {
-    let path = state.paths.logs_dir.to_string_lossy().to_string();
-    app.opener().open_path(path, None::<&str>).map_err(|e| failed(format!("No se pudo abrir la carpeta de logs: {e}")))
-}
-
-#[tauri::command]
-pub fn get_log_tail(state: State<'_, AppState>, lines: Option<usize>) -> Vec<String> {
-    logging::tail(&state.paths.logs_dir, lines.unwrap_or(80).min(500))
+    let sent = state.notifier.send(&notification).await;
+    // Lo normal es que falte el permiso: se pide, y al volver a probar ya funciona.
+    #[cfg(target_os = "android")]
+    if sent.is_err() {
+        crate::android::ask_permissions();
+    }
+    sent.map_err(|e| failed(e.to_string()))
 }

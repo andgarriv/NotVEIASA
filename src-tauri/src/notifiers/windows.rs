@@ -1,11 +1,6 @@
 //! Notificaciones "toast" de Windows mediante las APIs WinRT.
 //!
-//! ¿Por qué no `tauri-plugin-notification`? Su versión 2.8 avisa del clic en escritorio
-//! (`on_action`), pero en Windows solo mientras el toast está en pantalla: si el aviso ya pasó al
-//! Centro de actividades (lo normal si no estabas delante del PC), el clic no llega. Por eso se
-//! usa WinRT directamente con `activationType="protocol"`: al pulsar el aviso, en pantalla o en
-//! el Centro de actividades, es Windows quien abre la URL en el navegador predeterminado, sin
-//! depender de que la app reciba el clic.
+//! Los avisos solo informan: cuando hay algo que hacer, es la propia app la que se pone delante.
 //!
 //! La app es un `.exe` portable (sin instalador), así que no hay acceso directo en el menú Inicio
 //! que identifique a la app ante Windows. En su lugar, al arrancar se registra su
@@ -48,7 +43,6 @@ impl WindowsToastNotifier {
     }
 }
 
-#[cfg(windows)]
 fn register_app_id(app_id: &str, display_name: &str, icon: Option<&Path>) -> Result<(), String> {
     let key = windows_registry::CURRENT_USER
         .create(format!("Software\\Classes\\AppUserModelId\\{app_id}"))
@@ -59,11 +53,6 @@ fn register_app_id(app_id: &str, display_name: &str, icon: Option<&Path>) -> Res
         let icon = icon.to_string_lossy().replace('/', "\\");
         key.set_string("IconUri", icon).map_err(|e| e.to_string())?;
     }
-    Ok(())
-}
-
-#[cfg(not(windows))]
-fn register_app_id(_app_id: &str, _display_name: &str, _icon: Option<&Path>) -> Result<(), String> {
     Ok(())
 }
 
@@ -82,7 +71,7 @@ fn escape_xml(text: &str) -> String {
     out
 }
 
-/// XML del toast. Con URL: clic en el aviso o en el botón = abrir la URL.
+/// XML del toast.
 pub fn toast_xml(notification: &Notification) -> String {
     let title = escape_xml(&notification.title);
     let lines: String = notification
@@ -92,18 +81,15 @@ pub fn toast_xml(notification: &Notification) -> String {
         .take(2)
         .map(|l| format!("<text>{}</text>", escape_xml(l)))
         .collect();
-    match &notification.url {
-        Some(url) => {
-            let url = escape_xml(url);
-            format!(
-                r#"<toast activationType="protocol" launch="{url}"><visual><binding template="ToastGeneric"><text>{title}</text>{lines}</binding></visual><actions><action content="Abrir web de citas" activationType="protocol" arguments="{url}"/></actions></toast>"#
-            )
-        }
-        None => format!(r#"<toast><visual><binding template="ToastGeneric"><text>{title}</text>{lines}</binding></visual></toast>"#),
+    if notification.alarm {
+        // «alarm» repite el sonido y mantiene el aviso en pantalla hasta pulsar el botón.
+        return format!(
+            r#"<toast scenario="alarm"><visual><binding template="ToastGeneric"><text>{title}</text>{lines}</binding></visual><audio src="ms-winsoundevent:Notification.Looping.Alarm" loop="true"/><actions><action content="Silenciar" activationType="system" arguments="dismiss"/></actions></toast>"#
+        );
     }
+    format!(r#"<toast><visual><binding template="ToastGeneric"><text>{title}</text>{lines}</binding></visual></toast>"#)
 }
 
-#[cfg(windows)]
 fn show_toast(app_id: &str, xml: &str) -> Result<(), String> {
     use windows::Data::Xml::Dom::XmlDocument;
     use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
@@ -114,11 +100,6 @@ fn show_toast(app_id: &str, xml: &str) -> Result<(), String> {
     let toast = ToastNotification::CreateToastNotification(&doc).map_err(|e| e.to_string())?;
     let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id)).map_err(|e| e.to_string())?;
     notifier.Show(&toast).map_err(|e| e.to_string())
-}
-
-#[cfg(not(windows))]
-fn show_toast(_app_id: &str, _xml: &str) -> Result<(), String> {
-    Err("las notificaciones solo están disponibles en Windows".into())
 }
 
 #[async_trait]
@@ -142,21 +123,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn xml_is_escaped_and_clickable() {
+    fn xml_is_escaped() {
         let xml = toast_xml(&Notification {
             title: "Hueco <ITV> & más".into(),
             body: "ITV \"SEVILLA\"\nmar 19/01/2027 a las 07:59\nlínea extra".into(),
-            url: Some("https://x.test/a?b=1&c=2".into()),
+            alarm: false,
+            station: None,
         });
-        assert!(xml.contains(r#"launch="https://x.test/a?b=1&amp;c=2""#));
         assert!(xml.contains("<text>Hueco &lt;ITV&gt; &amp; más</text>"));
         assert!(xml.contains("<text>ITV &quot;SEVILLA&quot;</text><text>mar 19/01/2027 a las 07:59</text></binding>"));
         assert!(!xml.contains("línea extra"));
     }
 
     #[test]
-    fn without_url_there_is_no_action() {
-        let xml = toast_xml(&Notification { title: "a".into(), body: "b".into(), url: None });
-        assert!(!xml.contains("activationType"));
+    fn alarm_loops_until_dismissed() {
+        let xml = toast_xml(&Notification { title: "a".into(), body: "b".into(), alarm: true, station: Some(1) });
+        assert!(xml.contains(r#"scenario="alarm""#) && xml.contains(r#"loop="true""#) && xml.contains("Silenciar"));
     }
 }

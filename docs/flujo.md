@@ -118,7 +118,13 @@ muestra la web (y la que usaremos) es el texto, que coincide con `horaCita`.
 
 En la misma página está el formulario de datos personales (nombre, apellidos, CP, móvil, email)
 y el CAPTCHA. **La propuesta no queda reservada** hasta rellenarlos, resolver el CAPTCHA y pulsar
-"Aceptar" (`POST /solicitudCitaPaso4.do`). La app no llega nunca a ese paso.
+"Aceptar" (`POST /solicitudCitaPaso4.do`). El vigilante no llega nunca a ese paso; `booking.rs` sí,
+cuando la persona escribe el resultado.
+
+- La operación se pide con `GET /servlet/captcha` → `{"question":"4 x 2"}` y va en `jcaptchaResponse`.
+- Para cambiar de hora: `form[name=citaPaso5Form]` → `POST /solicitudCitaPaso5.do` con `horasCita` = el
+  `value` del desplegable (no la hora visible). Devuelve la misma página.
+- Si la confirmación no se acepta, la web vuelve a la propuesta con el mensaje en `div.mensaje`.
 
 Enlaces de la página (por `POST /solicitudCitaPaso4NV.do` con `destino=…`): `cambioEstacion`,
 `cambioFecha`, `cambioTipo`. **No hacen falta**: las peticiones de abajo funcionan directamente
@@ -169,17 +175,45 @@ El JS de la web hace `response.replace("null", "")` antes de usarla: hay que hac
 (fixture `paso3_horas_estacion.html`): `horaCita=07:59`, `idEstacion=207`,
 `fecha=1800313200000` y `select#horasCita` con todas las horas.
 
+Solo está comprobado pedir el día que devuelve `calcular`. El enlace `cambioFecha` («Cambiar fecha y
+hora») debería dar acceso a otros días, pero no se ha podido explorar (la web dejó de
+ofrecer citas al vehículo de prueba). Por eso la app solo ve el primer día libre.
+
+## Consultar, modificar y anular una cita
+
+- **Consultar** (solo lectura): `POST /accesoConsultarCita.do` con TOKEN, `matriculaConsulta`,
+  `tipoAcceso=3` y `localizador` (4 caracteres; admite minúsculas). Devuelve `table.propuesta` con filas
+  «Estación elegida», «Fecha elegida» y «Hora elegida» (fixture `consulta_cita.html`, recreado con
+  datos inventados).
+- Sin cita (anulada o cambiada): `div.mensaje` con «No existen citas registradas actualmente.».
+- **Anular**: `form[name=citaCanceladaForm]` → `POST /accesoCancelarCita.do` con `localizador` y
+  `matriculaAnulacion` → `/detallesCancelarCita.do` (datos de la cita, «Volver» y «Confirmar anulación»)
+  → `POST /cancelarCita.do` → «La cita ha sido cancelada correctamente.».
+- **Modificar**: el mismo formulario con `modificaCita=1` → detalles con «Volver» y «Modificar» →
+  `POST /modificaCitaPaso1.do` → Paso 2 y siguientes, como una reserva. En la confirmación los datos
+  personales ya vienen puestos (`idCitaMod`). La cita nueva tiene **otro localizador**; el anterior deja
+  de existir.
+- **Buscar huecos teniendo cita**: el Paso 2 normal no los enseña (ver «Errores y páginas inesperadas»). El
+  vigilante entra por «Modificar» con el localizador guardado y, tras el Paso 2, consulta las estaciones igual
+  que siempre. No confirma nada, así que la cita no cambia.
+- Confirmada una cita (`/solicitudCitaPaso4.do`), el localizador está en
+  `div.localizador input[readonly]` (`parse_locator`).
+- La primera página puede abrir un aviso (`.ui-dialog`) que bloquea los clics hasta pulsar «Entendido».
+
+Todo esto se comprobó con la web real el 25/12/2026, salvo la búsqueda periódica por «Modificar».
+
 ## Errores y páginas inesperadas
 
 | Situación | Cómo se reconoce |
 |---|---|
 | Datos del vehículo incorrectos | Paso 1 devuelve 200 (no 302) con `div.mensaje.error li` |
+| El vehículo ya tiene cita | El Paso 2 devuelve los datos de la cita con `p.mensaje` «Existe una cita para la matrícula introducida…» (fixture `paso2_ya_tiene_cita.html`) |
 | Vehículo/remolque no registrado | Página "Notificación" con `div.mensaje.aviso` |
 | Sesión inválida o caducada | `<h2>Se ha producido un error</h2>` con un `div.mensaje.error` vacío (fixture `error_generico.html`); en `calcular` llega HTML en vez de texto |
 | CAPTCHA | Solo existe en la confirmación de la reserva: `GET /servlet/captcha` → `{"question":"4 x 2"}` y campo `jcaptchaResponse`. Si apareciera en cualquier otro punto del flujo → parar |
 | Bloqueo del cortafuegos | No observado. Se tratará cualquier 403/429/5xx o página no reconocida como bloqueo |
 
-No observado (no aplica a este vehículo): vehículo que ya tiene cita, vehículo que no necesita
+No observado (no aplica a este vehículo): vehículo que no necesita
 ITV, tipos de inspección distintos según el vehículo. Cualquier página no reconocida se guardará
 en `%APPDATA%\NotVEIASA\debug\` para analizarla.
 

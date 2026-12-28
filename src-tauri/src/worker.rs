@@ -1,7 +1,7 @@
 //! El vigilante: tarea en segundo plano, independiente de la ventana.
 //!
 //! Recibe órdenes por un canal ([`WorkerCommand`]) y comunica su estado mediante
-//! [`WorkerEvents`] (en la app, eventos de Tauri + icono de la bandeja). En cada pasada abre una
+//! [`WorkerEvents`] (en la app, eventos de Tauri + icono de la bandeja o servicio de Android). En cada pasada abre una
 //! sesión nueva y recorre las estaciones seleccionadas de una en una, con una pausa aleatoria
 //! entre ellas. Nunca en paralelo.
 
@@ -11,10 +11,11 @@ use std::time::Duration as StdDuration;
 
 use chrono::{DateTime, Datelike, Local, NaiveDate, NaiveDateTime, TimeZone, Weekday};
 use rand::RngExt;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, mpsc};
 
-use crate::client::{BOOKING_URL, ErrorClass, SessionRequest, SiteClient, SiteError, SiteSession, Slot};
+use crate::appointment::{self, Appointment};
+use crate::client::{ErrorClass, SessionRequest, SiteClient, SiteError, SiteSession, Slot};
 use crate::config::{Config, StationRef};
 use crate::notifiers::{Notification, NotifierHub};
 use crate::parser::NextDay;
@@ -41,10 +42,12 @@ pub enum WorkerCommand {
     /// Iniciar o reanudar el vigilante (consulta enseguida).
     Start,
     Pause,
-    /// Una pasada ahora. Con `Some`, usando esa configuración (botón "Probar ahora").
-    CheckNow(Option<Config>),
+    /// Una pasada ahora.
+    CheckNow,
     /// Nueva configuración guardada (`None` = ya no hay configuración válida).
-    ConfigChanged(Option<Config>),
+    ConfigChanged(Option<Box<Config>>),
+    /// Parar y olvidarlo todo (se van a borrar los datos). Avisa por el canal al terminar.
+    Reset(mpsc::Sender<()>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -79,6 +82,12 @@ pub trait WorkerEvents: Send + Sync {
     fn status_changed(&self, status: &WatcherStatus);
     fn station_updated(&self, result: &StationResult);
     fn alert_sent(&self, alert: &AlertRecord);
+    /// La web ya no tiene la cita guardada y se ha quitado de la app.
+    fn appointment_gone(&self);
+    /// Hay un hueco nuevo: pone la app delante y, si puede, empieza la reserva (en Android, con la
+    /// app en segundo plano, empieza al pulsar el aviso). `false` si no se puede empezar (sin datos
+    /// de contacto u otra a medias).
+    fn open_booking(&self, station: &StationRef) -> bool;
 }
 
 /// Pausas aleatorias (configurables para que los tests no esperen).
@@ -149,16 +158,25 @@ pub fn weekday_es(date: NaiveDate) -> &'static str {
     }
 }
 
-fn alert_notification(station: &str, slot: Slot) -> Notification {
+/// `booking`: se ha abierto la reserva asistida para este hueco. `change`: ya hay una cita, y sería
+/// cambiarla por esta.
+fn alert_notification(station: &StationRef, slot: Slot, booking: bool, change: bool) -> Notification {
+    let next = match (change, booking) {
+        (true, _) => "cambia tu cita en NotVEIASA",
+        (false, true) => "confírmala en NotVEIASA",
+        (false, false) => "resérvala en NotVEIASA",
+    };
     Notification {
         title: "¡Hay cita ITV disponible!".into(),
         body: format!(
-            "{station}\n{} {} a las {} · pulsa para abrir la web y reservar",
+            "{}\n{} {} a las {} · {next}",
+            station.name,
             weekday_es(slot.date),
             slot.date.format("%d/%m/%Y"),
             slot.time.format("%H:%M")
         ),
-        url: Some(BOOKING_URL.into()),
+        alarm: booking,
+        station: Some(station.id),
     }
 }
 
@@ -175,26 +193,52 @@ fn log_store_error<T>(result: Result<T, crate::store::StoreError>) {
 /// Resultado de una estación en una pasada.
 enum StationCheck {
     NoAvailability,
-    /// Primer día disponible, posterior a la fecha límite.
-    Later(NaiveDate),
-    /// Primer hueco dentro del límite.
+    /// Hay un primer día disponible, pero no encaja con lo pedido (`reason` se muestra en la UI).
+    Unsuitable { date: NaiveDate, reason: String },
+    /// Primer hueco que cumple fechas y horas.
     Qualifying(Slot),
 }
 
+/// Por qué no sirve ese día según las fechas elegidas. `None` si sirve.
+pub(crate) fn date_mismatch(config: &Config, date: NaiveDate) -> Option<String> {
+    if date > config.deadline {
+        Some("Es después de tu fecha límite.".into())
+    } else if config.start_date.is_some_and(|start| date < start) {
+        Some("Es antes de tu fecha de inicio. La web solo muestra el primer día libre.".into())
+    } else {
+        None
+    }
+}
+
+/// La web solo da el primer día libre de cada estación (con todas sus horas): si ese día no
+/// encaja, no se sabe si lo hará uno posterior. `current`: la cita que ya se tiene, que no cuenta.
 async fn check_station(
     session: &dyn SiteSession,
     station: &StationRef,
-    deadline: NaiveDate,
+    config: &Config,
+    current: Option<&Appointment>,
 ) -> Result<StationCheck, SiteError> {
-    match session.first_available_day(station.id).await? {
-        NextDay::NoneAvailable => Ok(StationCheck::NoAvailability),
-        NextDay::Available { date, .. } if date > deadline => Ok(StationCheck::Later(date)),
-        NextDay::Available { label, .. } => {
-            let slot = session.first_slot(station.id, &label).await?;
-            // Entre una petición y otra alguien pudo coger el hueco: se vuelve a comprobar.
-            Ok(if slot.date <= deadline { StationCheck::Qualifying(slot) } else { StationCheck::Later(slot.date) })
-        }
+    let (date, label) = match session.first_available_day(station.id).await? {
+        NextDay::NoneAvailable => return Ok(StationCheck::NoAvailability),
+        NextDay::Available { date, label } => (date, label),
+    };
+    if let Some(reason) = date_mismatch(config, date) {
+        return Ok(StationCheck::Unsuitable { date, reason });
     }
+    let slots = session.day_slots(station.id, &label).await?;
+    // Entre una petición y otra alguien pudo coger el hueco: se vuelve a comprobar la fecha.
+    let date = slots.first().map_or(date, |slot| slot.date);
+    if let Some(reason) = date_mismatch(config, date) {
+        return Ok(StationCheck::Unsuitable { date, reason });
+    }
+    let is_current = |slot: &Slot| {
+        current.is_some_and(|c| c.station == station.name && (c.date, c.time) == (slot.date, slot.time))
+    };
+    let fits = |slot: &&Slot| config.slot_hours.is_none_or(|h| (h.from..=h.to).contains(&slot.time)) && !is_current(slot);
+    Ok(match slots.iter().find(fits) {
+        Some(slot) => StationCheck::Qualifying(*slot),
+        None => StationCheck::Unsuitable { date, reason: "Ese día no quedan citas a las horas que pides.".into() },
+    })
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -213,7 +257,7 @@ impl WorkerDeps {
 
     /// Aplica la deduplicación y, si toca, envía el aviso. Devuelve `Ok(true)` si se avisó y
     /// `Err(mensaje)` si el aviso no pudo mostrarse (no se guarda: se reintentará).
-    async fn handle_alert(&self, station: &StationRef, found: Option<Slot>) -> Result<bool, String> {
+    async fn handle_alert(&self, station: &StationRef, found: Option<Slot>, change: bool) -> Result<bool, String> {
         let current = self.store.current_alert(station.id).unwrap_or_else(|e| {
             tracing::error!("{e}");
             None
@@ -221,8 +265,10 @@ impl WorkerDeps {
         let already = found.is_some_and(|slot| self.store.alert_exists(station.id, slot).unwrap_or(false));
         match (decide_alert(current, already, found), found) {
             (AlertDecision::Notify, Some(slot)) => {
+                // Primero la reserva: cada segundo cuenta.
+                let booking = self.events.open_booking(station);
                 self.notifier
-                    .send(&alert_notification(&station.name, slot))
+                    .send(&alert_notification(station, slot, booking, change))
                     .await
                     .map_err(|e| format!("No se pudo mostrar el aviso: {e}"))?;
                 let alert = AlertRecord {
@@ -264,14 +310,58 @@ impl WorkerDeps {
         tokio::time::sleep(StdDuration::from_secs(secs)).await;
     }
 
-    /// Una pasada completa. Devuelve error si la pasada no pudo completarse o hay que parar.
-    pub async fn run_pass(&self, config: &Config) -> Result<PassSummary, SiteError> {
-        let request = SessionRequest {
+    /// Abre una sesión con la web. Si hay una cita guardada, para cambiarla (se devuelve también).
+    async fn open_session(&self, config: &Config) -> Result<(Box<dyn SiteSession>, Option<Appointment>), SiteError> {
+        let current = appointment::upcoming(&self.store, &config.vehicle.plate);
+        let mut request = SessionRequest {
             vehicle: config.vehicle.clone(),
             inspection: Some(config.inspection.clone()),
             trailer: config.trailer.clone(),
+            locator: current.as_ref().map(|a| a.locator.clone()),
         };
-        let mut session = self.client.open_session(&request).await?;
+        let error = match self.client.open_session(&request).await {
+            Ok(session) => return Ok((session, current)),
+            Err(e) => e,
+        };
+        let Some(current) = current else { return Err(error) };
+        if matches!(error, SiteError::Captcha | SiteError::Blocked(_) | SiteError::Network(_) | SiteError::Server(_)) {
+            return Err(error);
+        }
+        // Puede que la cita ya no exista (anulada o cambiada en la web): entonces se busca sin ella.
+        if self.client.appointment(&current.plate, &current.locator).await?.is_some() {
+            return Err(error);
+        }
+        self.forget_appointment(&current).await;
+        request.locator = None;
+        Ok((self.client.open_session(&request).await?, None))
+    }
+
+    async fn forget_appointment(&self, gone: &Appointment) {
+        if !appointment::forget(&self.store, gone) {
+            return;
+        }
+        tracing::warn!("La web ya no tiene la cita guardada: se quita de la app");
+        self.events.appointment_gone();
+        let notification = Notification {
+            title: "NotVEIASA: tu cita ya no está en la web".into(),
+            body: format!(
+                "{}\n{} {} a las {} · Si la has cambiado, escribe el localizador nuevo.",
+                gone.station,
+                weekday_es(gone.date),
+                gone.date.format("%d/%m/%Y"),
+                gone.time.format("%H:%M")
+            ),
+            alarm: false,
+            station: None,
+        };
+        if let Err(e) = self.notifier.send(&notification).await {
+            tracing::error!("No se pudo avisar de que la cita ya no existe: {e}");
+        }
+    }
+
+    /// Una pasada completa. Devuelve error si la pasada no pudo completarse o hay que parar.
+    pub async fn run_pass(&self, config: &Config) -> Result<PassSummary, SiteError> {
+        let (mut session, mut current) = self.open_session(config).await?;
         let mut reopened = false;
         let mut summary = PassSummary::default();
         let mut last_transient: Option<SiteError> = None;
@@ -280,12 +370,12 @@ impl WorkerDeps {
             if index > 0 {
                 self.pause_between_stations().await;
             }
-            let mut result = check_station(session.as_ref(), station, config.deadline).await;
+            let mut result = check_station(session.as_ref(), station, config, current.as_ref()).await;
             if matches!(result, Err(SiteError::SessionExpired)) && !reopened {
                 tracing::info!("La sesión caducó; se abre una nueva");
                 reopened = true;
-                session = self.client.open_session(&request).await?;
-                result = check_station(session.as_ref(), station, config.deadline).await;
+                (session, current) = self.open_session(config).await?;
+                result = check_station(session.as_ref(), station, config, current.as_ref()).await;
             }
 
             let mut record = StationResult {
@@ -306,9 +396,10 @@ impl WorkerDeps {
                             record.outcome = Outcome::NoAvailability;
                             None
                         }
-                        StationCheck::Later(date) => {
+                        StationCheck::Unsuitable { date, reason } => {
                             record.outcome = Outcome::Available;
                             record.first_date = Some(date);
+                            record.message = Some(reason);
                             None
                         }
                         StationCheck::Qualifying(slot) => {
@@ -320,7 +411,7 @@ impl WorkerDeps {
                             Some(slot)
                         }
                     };
-                    match self.handle_alert(station, found).await {
+                    match self.handle_alert(station, found, current.is_some()).await {
                         Ok(true) => summary.notified += 1,
                         Ok(false) => {}
                         Err(message) => record.message = Some(message),
@@ -346,6 +437,26 @@ impl WorkerDeps {
     }
 }
 
+/// Lo que se recuerda entre arranques. Android puede cerrar la app entre dos consultas, y no por eso
+/// hay que repetir los avisos de un problema ni dejar de espaciar los intentos.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Memory {
+    next_at: Option<DateTime<Local>>,
+    last_check_at: Option<DateTime<Local>>,
+    failures: u32,
+    problem_notified: bool,
+    halted: Option<String>,
+    error: Option<String>,
+    info: Option<String>,
+}
+
+impl Memory {
+    fn load(store: &Store) -> Self {
+        store.get(keys::WATCHER_MEMORY).ok().flatten().and_then(|json| serde_json::from_str(&json).ok()).unwrap_or_default()
+    }
+}
+
 /// Estado del vigilante y bucle principal.
 pub struct Worker {
     deps: WorkerDeps,
@@ -366,28 +477,44 @@ pub struct Worker {
 impl Worker {
     /// `config` debe venir ya validada (o `None`). `enabled`: el usuario lo dejó en marcha.
     pub fn new(deps: WorkerDeps, config: Option<Config>, enabled: bool) -> Self {
+        let memory = Memory::load(&deps.store);
         Self {
             deps,
             config,
             enabled,
-            halted: None,
-            failures: 0,
-            problem_notified: false,
-            error: None,
-            info: None,
+            halted: memory.halted,
+            failures: memory.failures,
+            problem_notified: memory.problem_notified,
+            error: memory.error,
+            info: memory.info,
             checking: false,
-            next_at: None,
-            last_check_at: None,
+            next_at: memory.next_at.map(|at| at.naive_local()),
+            last_check_at: memory.last_check_at,
+        }
+    }
+
+    fn remember(&self) {
+        let memory = Memory {
+            next_at: self.next_at.and_then(local),
+            last_check_at: self.last_check_at,
+            failures: self.failures,
+            problem_notified: self.problem_notified,
+            halted: self.halted.clone(),
+            error: self.error.clone(),
+            info: self.info.clone(),
+        };
+        if let Ok(json) = serde_json::to_string(&memory) {
+            log_store_error(self.deps.store.set(keys::WATCHER_MEMORY, &json));
         }
     }
 
     pub fn status(&self) -> WatcherStatus {
         let (state, message) = if self.config.is_none() {
-            (WatcherState::Unconfigured, Some("Completa la configuración y pulsa «Guardar» para empezar.".to_string()))
+            (WatcherState::Unconfigured, Some("Rellena la configuración y guárdala. Después podrás iniciar la búsqueda desde aquí.".to_string()))
         } else if let Some(reason) = &self.halted {
             (WatcherState::Error, Some(reason.clone()))
         } else if !self.enabled {
-            let message = self.error.clone().or_else(|| self.info.clone()).unwrap_or_else(|| "Vigilante en pausa.".into());
+            let message = self.error.clone().or_else(|| self.info.clone()).unwrap_or_else(|| "Pulsa «Iniciar» para buscar cita.".into());
             (WatcherState::Paused, Some(message))
         } else if let Some(error) = &self.error {
             (WatcherState::Error, Some(error.clone()))
@@ -404,6 +531,9 @@ impl Worker {
     }
 
     fn publish(&self) {
+        if !self.checking {
+            self.remember();
+        }
         self.deps.events.status_changed(&self.status());
     }
 
@@ -426,6 +556,12 @@ impl Worker {
         ));
     }
 
+    /// Hay una consulta pendiente de antes de cerrar la app. Más allá de un día es que ha cambiado el reloj.
+    fn has_plan(&self) -> bool {
+        let now = Self::now();
+        self.next_at.is_some_and(|next| next > now && next <= now + chrono::Duration::days(1))
+    }
+
     fn due(&self) -> bool {
         self.enabled
             && self.halted.is_none()
@@ -436,7 +572,7 @@ impl Worker {
     /// Bucle principal. Termina cuando se cierran todos los emisores del canal.
     pub async fn run(mut self, commands: Arc<Mutex<mpsc::Receiver<WorkerCommand>>>) {
         let mut rx = commands.lock().await;
-        if self.enabled && self.config.is_some() {
+        if self.enabled && self.config.is_some() && self.halted.is_none() && !self.has_plan() {
             self.schedule_soon();
         }
         self.publish();
@@ -483,12 +619,20 @@ impl Worker {
                 tracing::info!("Vigilante en pausa");
                 self.publish();
             }
-            WorkerCommand::CheckNow(config) => match config.or_else(|| self.config.clone()) {
+            WorkerCommand::CheckNow => match self.config.clone() {
                 Some(config) => self.pass(config, rx).await,
                 None => self.publish(),
             },
-            WorkerCommand::ConfigChanged(config) => self.apply_config(config),
+            WorkerCommand::ConfigChanged(config) => self.apply_config(config.map(|c| *c)),
+            WorkerCommand::Reset(done) => self.reset(&done),
         }
+    }
+
+    fn reset(&mut self, done: &mpsc::Sender<()>) {
+        log_store_error(self.deps.store.set(keys::WATCHER_MEMORY, ""));
+        *self = Self::new(self.deps.clone(), None, false);
+        self.publish();
+        let _ = done.try_send(());
     }
 
     fn apply_config(&mut self, config: Option<Config>) {
@@ -517,6 +661,7 @@ impl Worker {
 
         self.checking = true;
         self.publish();
+        let mut reset = None;
         let deps = self.deps.clone();
         let pass_config = config.clone();
         let task = async move { deps.run_pass(&pass_config).await };
@@ -532,14 +677,22 @@ impl Worker {
                         break None;
                     }
                     Some(WorkerCommand::ConfigChanged(new_config)) => {
-                        self.config = new_config;
+                        self.config = new_config.map(|c| *c);
+                    }
+                    Some(WorkerCommand::Reset(done)) => {
+                        reset = Some(done);
+                        break None;
                     }
                     Some(WorkerCommand::Start) => self.set_enabled(true),
-                    Some(WorkerCommand::CheckNow(_)) => tracing::info!("Ya hay una comprobación en curso"),
+                    Some(WorkerCommand::CheckNow) => tracing::info!("Ya hay una comprobación en curso"),
                     None => break None,
                 }
             }
         };
+        if let Some(done) = reset {
+            self.reset(&done);
+            return;
+        }
         self.checking = false;
         self.last_check_at = local(started);
         match outcome {
@@ -562,7 +715,7 @@ impl Worker {
             if summary.checked == 1 { "" } else { "s" },
         );
         if summary.qualifying > 0 {
-            text.push_str(&format!(", {} con hueco dentro del límite", summary.qualifying));
+            text.push_str(&format!(", {} con hueco que encaja", summary.qualifying));
         }
         if summary.errors > 0 {
             text.push_str(&format!(", {} con error", summary.errors));
@@ -570,7 +723,7 @@ impl Worker {
         text.push('.');
         self.info = Some(text);
         tracing::info!(
-            "Pasada completada: {} consultadas, {} con hueco dentro del límite, {} avisos nuevos, {} con error",
+            "Pasada completada: {} consultadas, {} con hueco que encaja, {} avisos nuevos, {} con error",
             summary.checked,
             summary.qualifying,
             summary.notified,
@@ -590,6 +743,13 @@ impl Worker {
     async fn on_failure(&mut self, error: SiteError, config: &Config) {
         tracing::error!("Pasada fallida: {error}");
         let class = error.class();
+        if matches!(error, SiteError::HasAppointment) {
+            // Al guardar la cita, la búsqueda continúa sola.
+            self.halted = Some(format!("{error}."));
+            self.next_at = None;
+            self.notify_problem("NotVEIASA: ya tienes cita", "Escribe su localizador en la app para seguir buscando otra.").await;
+            return;
+        }
         if class == ErrorClass::Config {
             self.halted = Some(format!("{error}. Revisa los datos en Configuración y guarda de nuevo."));
             self.next_at = None;
@@ -645,7 +805,7 @@ impl Worker {
             return;
         }
         self.problem_notified = true;
-        let notification = Notification { title: title.into(), body: body.into(), url: Some(BOOKING_URL.into()) };
+        let notification = Notification { title: title.into(), body: body.into(), alarm: false, station: None };
         if let Err(e) = self.deps.notifier.send(&notification).await {
             tracing::error!("No se pudo avisar del problema: {e}");
         }
@@ -657,7 +817,7 @@ mod tests {
     use super::*;
     use crate::config::{InspectionChoice, Vehicle, VehicleIdKind};
     use crate::notifiers::testing::RecordingNotifier;
-    use crate::parser::{InspectionOptions, Province, StationEntry};
+    use crate::parser::{AppointmentDetails, InspectionOptions, Province, StationEntry};
     use async_trait::async_trait;
     use chrono::NaiveTime;
     use std::collections::HashMap;
@@ -702,6 +862,8 @@ mod tests {
         days: StdMutex<HashMap<u32, Option<Slot>>>,
         fail_with: StdMutex<Option<fn() -> SiteError>>,
         sessions: StdMutex<u32>,
+        /// Localizador de la cita que tiene el vehículo en la web.
+        booked: StdMutex<Option<String>>,
     }
 
     struct FakeSession {
@@ -711,12 +873,22 @@ mod tests {
 
     #[async_trait]
     impl SiteClient for Arc<FakeSite> {
-        async fn open_session(&self, _request: &SessionRequest) -> Result<Box<dyn SiteSession>, SiteError> {
+        async fn open_session(&self, request: &SessionRequest) -> Result<Box<dyn SiteSession>, SiteError> {
             *self.sessions.lock().unwrap() += 1;
             if let Some(make_error) = *self.fail_with.lock().unwrap() {
                 return Err(make_error());
             }
+            match (&*self.booked.lock().unwrap(), &request.locator) {
+                (Some(_), None) => return Err(SiteError::HasAppointment),
+                (booked, Some(_)) if *booked != request.locator => return Err(SiteError::SessionExpired),
+                _ => {}
+            }
             Ok(Box::new(FakeSession { site: self.clone(), options: InspectionOptions::default() }))
+        }
+        async fn appointment(&self, _plate: &str, locator: &str) -> Result<Option<AppointmentDetails>, SiteError> {
+            let Slot { date, time } = slot(12, 9, 0);
+            let exists = self.booked.lock().unwrap().as_deref() == Some(locator);
+            Ok(exists.then(|| AppointmentDetails { station: "ITV DOS".into(), date, time }))
         }
     }
 
@@ -737,16 +909,26 @@ mod tests {
                 None => NextDay::NoneAvailable,
             })
         }
-        async fn first_slot(&self, station_id: u32, _day_label: &str) -> Result<Slot, SiteError> {
-            self.site.days.lock().unwrap().get(&station_id).copied().flatten().ok_or(SiteError::SessionExpired)
+        /// Dos horas libres: la configurada y otra tres horas después.
+        async fn day_slots(&self, station_id: u32, _day_label: &str) -> Result<Vec<Slot>, SiteError> {
+            let first = self.site.days.lock().unwrap().get(&station_id).copied().flatten().ok_or(SiteError::SessionExpired)?;
+            Ok(vec![first, Slot { time: first.time + chrono::Duration::hours(3), ..first }])
         }
     }
 
-    struct NoEvents;
-    impl WorkerEvents for NoEvents {
+    /// `books`: estación para la que se abre la reserva asistida.
+    #[derive(Default)]
+    struct FakeEvents {
+        books: Option<u32>,
+    }
+    impl WorkerEvents for FakeEvents {
+        fn open_booking(&self, station: &StationRef) -> bool {
+            self.books == Some(station.id)
+        }
         fn status_changed(&self, _status: &WatcherStatus) {}
         fn station_updated(&self, _result: &StationResult) {}
         fn alert_sent(&self, _alert: &AlertRecord) {}
+        fn appointment_gone(&self) {}
     }
 
     fn config() -> Config {
@@ -763,7 +945,9 @@ mod tests {
                 StationRef { id: 1, name: "ITV UNO".into(), province: "SEVILLA".into() },
                 StationRef { id: 2, name: "ITV DOS".into(), province: "SEVILLA".into() },
             ],
+            start_date: None,
             deadline: NaiveDate::from_ymd_opt(2027, 1, 15).unwrap(),
+            slot_hours: None,
             interval_minutes: 15,
             active_hours: None,
             autostart: false,
@@ -775,7 +959,7 @@ mod tests {
             client: Arc::new(site.clone()),
             store: Arc::new(Store::open_in_memory().unwrap()),
             notifier: NotifierHub::new(vec![notifier.clone()]),
-            events: Arc::new(NoEvents),
+            events: Arc::new(FakeEvents::default()),
             debug_dir: std::env::temp_dir(),
             pacing: Pacing::none(),
         }
@@ -819,6 +1003,135 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn start_date_and_slot_hours_filter_the_alerts() {
+        let site = Arc::new(FakeSite::default());
+        site.days.lock().unwrap().insert(1, Some(slot(10, 9, 0))); // horas libres: 09:00 y 12:00
+        let notifier = Arc::new(RecordingNotifier::default());
+        let deps = deps(&site, &notifier);
+        let hours = |from, to| {
+            let time = |h| NaiveTime::from_hms_opt(h, 0, 0).unwrap();
+            Some(crate::config::HourRange { from: time(from), to: time(to) })
+        };
+        let message = |deps: &WorkerDeps| {
+            let results = deps.store.station_results().unwrap();
+            results.into_iter().find(|r| r.station_id == 1).unwrap().message.unwrap_or_default()
+        };
+
+        // El primer día libre es anterior a la fecha de inicio.
+        let mut config = config();
+        config.start_date = NaiveDate::from_ymd_opt(2027, 1, 11);
+        assert_eq!(deps.run_pass(&config).await.unwrap().qualifying, 0);
+        assert!(message(&deps).contains("antes de tu fecha de inicio"));
+
+        // El día sirve, pero no hay citas a esas horas.
+        config.start_date = NaiveDate::from_ymd_opt(2027, 1, 10);
+        config.slot_hours = hours(10, 11);
+        assert_eq!(deps.run_pass(&config).await.unwrap().qualifying, 0);
+        assert!(message(&deps).contains("a las horas que pides"));
+        assert!(sent(&notifier).is_empty());
+
+        // La primera hora no sirve, pero otra del mismo día sí (el extremo cuenta).
+        config.slot_hours = hours(10, 12);
+        assert_eq!(deps.run_pass(&config).await.unwrap().notified, 1);
+        assert!(sent(&notifier)[0].body.contains("a las 12:00"));
+    }
+
+    #[tokio::test]
+    async fn assisted_booking_sounds_an_alarm_only_for_the_opened_slot() {
+        let site = Arc::new(FakeSite::default());
+        site.days.lock().unwrap().insert(1, Some(slot(10, 9, 0)));
+        site.days.lock().unwrap().insert(2, Some(slot(11, 9, 0)));
+        let notifier = Arc::new(RecordingNotifier::default());
+        let mut deps = deps(&site, &notifier);
+        deps.events = Arc::new(FakeEvents { books: Some(1) });
+        assert_eq!(deps.run_pass(&config()).await.unwrap().notified, 2);
+        let sent = sent(&notifier);
+        assert!(sent[0].alarm && sent[0].body.contains("confírmala en NotVEIASA"));
+        assert!(!sent[1].alarm);
+    }
+
+    /// Guarda en la app una cita en ITV DOS (no pasa nunca de fecha, para que el test no caduque).
+    fn save_appointment(deps: &WorkerDeps, locator: &str) -> Appointment {
+        let date = NaiveDate::from_ymd_opt(2999, 1, 12).unwrap();
+        let time = NaiveTime::from_hms_opt(9, 0, 0).unwrap();
+        let saved = Appointment { locator: locator.into(), plate: "0000BBB".into(), station: "ITV DOS".into(), date, time };
+        deps.store.set(keys::APPOINTMENT, &serde_json::to_string(&saved).unwrap()).unwrap();
+        saved
+    }
+
+    #[tokio::test]
+    async fn keeps_looking_for_other_slots_with_an_appointment() {
+        let site = Arc::new(FakeSite::default());
+        *site.booked.lock().unwrap() = Some("AB12".into());
+        site.days.lock().unwrap().insert(1, Some(slot(10, 9, 0)));
+        let notifier = Arc::new(RecordingNotifier::default());
+        let deps = deps(&site, &notifier);
+        let saved = save_appointment(&deps, "AB12");
+        assert_eq!(deps.run_pass(&config()).await.unwrap().notified, 1);
+        assert!(sent(&notifier)[0].body.contains("cambia tu cita"));
+        assert_eq!(appointment::load(&deps.store), Some(saved));
+    }
+
+    #[tokio::test]
+    async fn the_current_appointment_is_not_a_new_slot() {
+        let site = Arc::new(FakeSite::default());
+        *site.booked.lock().unwrap() = Some("AB12".into());
+        let notifier = Arc::new(RecordingNotifier::default());
+        let deps = deps(&site, &notifier);
+        let saved = save_appointment(&deps, "AB12");
+        site.days.lock().unwrap().insert(2, Some(Slot { date: saved.date, time: saved.time }));
+        let mut config = config();
+        config.deadline = saved.date;
+        // Ese día hay otra hora libre: es la que cuenta.
+        assert_eq!(deps.run_pass(&config).await.unwrap().notified, 1);
+        assert!(sent(&notifier)[0].body.contains("a las 12:00"));
+    }
+
+    #[tokio::test]
+    async fn an_appointment_gone_from_the_site_is_forgotten_and_the_search_goes_on() {
+        let site = Arc::new(FakeSite::default());
+        site.days.lock().unwrap().insert(1, Some(slot(10, 9, 0)));
+        let notifier = Arc::new(RecordingNotifier::default());
+        let deps = deps(&site, &notifier);
+        save_appointment(&deps, "AB12");
+        assert_eq!(deps.run_pass(&config()).await.unwrap().notified, 1);
+        assert_eq!(appointment::load(&deps.store), None);
+        let sent = sent(&notifier);
+        assert!(sent[0].title.contains("ya no está en la web"));
+        assert!(sent[1].body.contains("resérvala"));
+    }
+
+    #[tokio::test]
+    async fn network_errors_do_not_forget_the_appointment() {
+        let site = Arc::new(FakeSite::default());
+        *site.fail_with.lock().unwrap() = Some(|| SiteError::Network("sin conexión".into()));
+        let deps = deps(&site, &Arc::new(RecordingNotifier::default()));
+        let saved = save_appointment(&deps, "AB12");
+        assert!(deps.run_pass(&config()).await.is_err());
+        assert_eq!(appointment::load(&deps.store), Some(saved));
+    }
+
+    #[tokio::test]
+    async fn an_unknown_appointment_asks_for_its_locator_and_resumes_when_saved() {
+        let site = Arc::new(FakeSite::default());
+        *site.booked.lock().unwrap() = Some("AB12".into());
+        let notifier = Arc::new(RecordingNotifier::default());
+        let deps = deps(&site, &notifier);
+        let mut worker = Worker::new(deps.clone(), Some(config()), true);
+        let (_tx, mut rx) = mpsc::channel(4);
+        worker.pass(config(), &mut rx).await;
+        assert!(worker.status().message.unwrap().contains("escribe su localizador"));
+        assert_eq!(worker.next_at, None, "no insiste hasta tener el localizador");
+
+        save_appointment(&deps, "AB12");
+        worker.apply_config(Some(config()));
+        assert_eq!(worker.status().state, WatcherState::Active);
+        assert!(worker.next_at.is_some());
+        worker.pass(config(), &mut rx).await;
+        assert_eq!(worker.status().state, WatcherState::Active);
+    }
+
+    #[tokio::test]
     async fn blocking_errors_stop_the_pass() {
         let site = Arc::new(FakeSite::default());
         *site.fail_with.lock().unwrap() = Some(|| SiteError::Captcha);
@@ -850,6 +1163,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn restarting_the_app_keeps_the_plan_and_does_not_repeat_notices() {
+        let site = Arc::new(FakeSite::default());
+        *site.fail_with.lock().unwrap() = Some(|| SiteError::Captcha);
+        let notifier = Arc::new(RecordingNotifier::default());
+        let deps = deps(&site, &notifier);
+        let (_tx, mut rx) = mpsc::channel(4);
+
+        let mut worker = Worker::new(deps.clone(), Some(config()), true);
+        assert!(!worker.has_plan());
+        worker.pass(config(), &mut rx).await;
+        let before = worker.status();
+
+        // Android cierra la app y vuelve a abrirla a la hora de la siguiente consulta.
+        let mut worker = Worker::new(deps, Some(config()), true);
+        assert!(worker.has_plan());
+        assert_eq!(worker.status(), before);
+        worker.pass(config(), &mut rx).await;
+        assert_eq!(sent(&notifier).len(), 1, "el problema se avisa una sola vez");
+        assert!(worker.next_at.unwrap() >= Worker::now() + chrono::Duration::minutes(29), "cada vez espera más");
+    }
+
+    #[tokio::test]
     async fn rejected_data_halts_until_config_changes() {
         let site = Arc::new(FakeSite::default());
         *site.fail_with.lock().unwrap() = Some(|| SiteError::Rejected("La fecha no corresponde".into()));
@@ -861,5 +1196,23 @@ mod tests {
         assert!(!worker.due());
         worker.apply_config(Some(config()));
         assert_eq!(worker.status().state, WatcherState::Active);
+    }
+
+    #[tokio::test]
+    async fn reset_interrupts_the_pass_and_forgets_everything() {
+        let site = Arc::new(FakeSite::default());
+        let notifier = Arc::new(RecordingNotifier::default());
+        let mut deps = deps(&site, &notifier);
+        // La pasada se queda esperando entre estaciones: solo puede acabar si se interrumpe.
+        deps.pacing.station_pause_secs = (3600, 3600);
+        let mut worker = Worker::new(deps, Some(config()), true);
+        let (tx, mut rx) = mpsc::channel(4);
+        let (done, mut stopped) = mpsc::channel(1);
+        tx.send(WorkerCommand::Reset(done)).await.unwrap();
+        let pass = worker.pass(config(), &mut rx);
+        tokio::time::timeout(StdDuration::from_secs(5), pass).await.expect("la pasada se interrumpe");
+        assert!(stopped.recv().await.is_some());
+        assert_eq!(worker.status(), WatcherStatus { message: worker.status().message, ..WatcherStatus::initial() });
+        assert!(!worker.enabled);
     }
 }

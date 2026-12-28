@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- El mismo fondo que la página (src/styles.css) -->
+    <color name="background">#F6F7F6</color>
+</resources>

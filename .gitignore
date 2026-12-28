@@ -6,10 +6,13 @@ node_modules/
 dist/
 # Rust/Tauri: binarios y caché de compilación
 src-tauri/target/
-# Esquemas que Tauri regenera al compilar
-src-tauri/gen/
-# El .exe portable que genera build.ps1: se adjunta a las releases de GitHub, no al código
+# Esquemas que Tauri regenera al compilar (el proyecto de Android, en gen/android, sí se guarda)
+src-tauri/gen/schemas/
+# El .exe y el .apk que generan los scripts de compilación: se adjuntan a las releases de GitHub, no al código
 /release/
+*.exe
+*.apk
+*.aab
 
 # --- Datos personales y de pruebas (nunca al repositorio) ---
 # Salidas de la herramienta de reconocimiento si se apuntan dentro del proyecto
@@ -17,12 +20,23 @@ itv-recon/
 recon-out/
 # Configuración, estado y páginas de depuración si se prueban dentro del proyecto
 config.json
+config.json.danado-*
 state.db
 state.db-*
+contact.bin
 debug/
 *.log
 .env
 .env.*
+# Clave con la que se firma el APK
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.properties
+# Rutas del equipo y ajustes locales de herramientas
+local.properties
+.claude/
 
 # --- Editores y sistema ---
 .vscode/*

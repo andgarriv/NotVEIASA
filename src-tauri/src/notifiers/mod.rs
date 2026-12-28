@@ -9,14 +9,20 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
+#[cfg(target_os = "android")]
+pub mod android;
+#[cfg(windows)]
 pub mod windows;
 
-/// Un aviso: título, texto y URL opcional que se abre al pulsarlo.
+/// Un aviso: título, texto y qué pasa con él.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notification {
     pub title: String,
     pub body: String,
-    pub url: Option<String>,
+    /// Suena como una alarma hasta que se atiende.
+    pub alarm: bool,
+    /// Estación del hueco. En Android, pulsar un aviso con alarma abre su reserva.
+    pub station: Option<u32>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -29,7 +35,7 @@ pub enum NotifyError {
 
 #[async_trait]
 pub trait Notifier: Send + Sync {
-    /// Nombre del canal para logs y mensajes ("Windows", "Telegram"…).
+    /// Nombre del canal para logs y mensajes ("Windows", "Android", "Telegram"…).
     fn name(&self) -> &'static str;
     async fn send(&self, notification: &Notification) -> Result<(), NotifyError>;
 }

@@ -136,10 +136,20 @@ pub fn init(logs_dir: &Path) -> Result<WorkerGuard, String> {
     Ok(guard)
 }
 
-/// Fichero de log más reciente (el nombre incluye la fecha, así que el orden alfabético sirve).
-fn newest_log_file(logs_dir: &Path) -> Option<PathBuf> {
+/// Borra los logs. El más reciente está abierto: se vacía para poder seguir escribiendo en él.
+pub fn clear(logs_dir: &Path) -> io::Result<()> {
+    let mut files = log_files(logs_dir);
+    if let Some(current) = files.pop() {
+        std::fs::OpenOptions::new().write(true).truncate(true).open(current)?;
+    }
+    files.iter().try_for_each(std::fs::remove_file)
+}
+
+/// Ficheros de log, del más antiguo al más reciente (el nombre incluye la fecha, así que el orden alfabético sirve).
+fn log_files(logs_dir: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(logs_dir)
-        .ok()?
+        .into_iter()
+        .flatten()
         .filter_map(|entry| entry.ok().map(|e| e.path()))
         .filter(|p| {
             p.file_name()
@@ -148,21 +158,7 @@ fn newest_log_file(logs_dir: &Path) -> Option<PathBuf> {
         })
         .collect();
     files.sort();
-    files.pop()
-}
-
-/// Últimas `lines` líneas del log más reciente.
-pub fn tail(logs_dir: &Path, lines: usize) -> Vec<String> {
-    let Some(file) = newest_log_file(logs_dir) else {
-        return Vec::new();
-    };
-    let Ok(bytes) = std::fs::read(file) else {
-        return Vec::new();
-    };
-    let text = String::from_utf8_lossy(&bytes);
-    let all: Vec<&str> = text.lines().collect();
-    let start = all.len().saturating_sub(lines);
-    all[start..].iter().map(|l| (*l).to_string()).collect()
+    files
 }
 
 /// Guarda (enmascarado) el HTML de una página inesperada para analizarla después.

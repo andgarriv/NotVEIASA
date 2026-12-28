@@ -11,44 +11,106 @@
   <body>
     <header class="app-header">
       <div class="brand">
-        <img src="/icon.png" alt="" width="34" height="34" />
-        <span><b>Not</b>VEIASA</span>
+        <img src="/icon.png" alt="" width="30" height="30" />
+        <span>NotVEIASA</span>
       </div>
-      <div class="header-right">
-        <nav class="tabs" role="tablist">
-          <button class="tab" role="tab" data-tab="config" aria-selected="true">Configuración</button>
-          <button class="tab" role="tab" data-tab="status" aria-selected="false">
-            Estado <span class="state-dot" id="tab-state-dot"></span>
-          </button>
-        </nav>
-        <button class="icon-button" id="theme-toggle" type="button"></button>
-      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="status" aria-controls="tab-status" aria-selected="true">Estado</button>
+        <button class="tab" role="tab" data-tab="config" aria-controls="tab-config" aria-selected="false">Configuración</button>
+      </nav>
+      <button class="icon-button" id="theme-toggle" type="button"></button>
     </header>
 
     <main>
+      <!-- ================================ ESTADO ================================ -->
+      <section id="tab-status" role="tabpanel" hidden>
+        <div class="hero" id="hero">
+          <span class="hero-dot" aria-hidden="true"></span>
+          <div class="hero-text">
+            <h1 id="state-title" role="status"></h1>
+            <p id="next-check" class="hero-next"></p>
+            <p id="status-message" class="muted"></p>
+          </div>
+          <div class="hero-actions">
+            <button class="button primary large" id="toggle-watcher">Iniciar</button>
+            <button class="button quiet" id="check-now">Comprobar ahora</button>
+          </div>
+          <div class="hero-foot">
+            <span id="booking-mode"></span>
+            <button class="link" id="booking-edit"></button>
+          </div>
+        </div>
+
+        <div class="card" id="appointment-saved" hidden>
+          <h2>Tu cita</h2>
+          <p class="appointment-when" id="appointment-when"></p>
+          <p id="appointment-where"></p>
+          <p class="muted">
+            Matrícula <strong id="appointment-plate"></strong>, localizador
+            <strong class="locator" id="appointment-locator"></strong>
+          </p>
+          <div class="row">
+            <button class="button" id="appointment-modify">Modificar</button>
+            <button class="button" id="appointment-refresh">Comprobar en la web</button>
+            <button class="button danger" id="appointment-cancel">Anular cita</button>
+            <button class="button quiet push" id="appointment-forget" title="No la anula en la web">Quitar de la app</button>
+          </div>
+          <p class="hint">
+            Con el vigilante en marcha, te aviso si sale otra que cumpla tu configuración. Esta la mantienes hasta que
+            confirmes el cambio.
+          </p>
+        </div>
+
+        <div class="card">
+          <h2>Estaciones</h2>
+          <ul class="results" id="results"></ul>
+        </div>
+
+        <details class="card fold" id="appointment-empty">
+          <summary>¿Ya tienes cita?</summary>
+          <form class="row" id="appointment-form">
+            <label class="field">
+              <span>Localizador</span>
+              <input id="appointment-input" maxlength="4" autocomplete="off" spellcheck="false" placeholder="4 letras o números" />
+            </label>
+            <button class="button" type="submit" id="appointment-save">Guardar cita</button>
+          </form>
+          <p class="hint">Podrás consultarla, modificarla o anularla desde aquí, y seguir buscando otra que te cuadre más.</p>
+        </details>
+
+        <details class="card fold">
+          <summary>Avisos enviados</summary>
+          <ul class="alerts" id="alerts-list"></ul>
+        </details>
+      </section>
+
       <!-- ============================ CONFIGURACIÓN ============================ -->
-      <section id="tab-config" class="tab-panel" role="tabpanel">
+      <section id="tab-config" role="tabpanel" hidden>
         <div id="config-banner" class="banner" hidden></div>
 
         <div class="card">
-          <h2>Vehículo</h2>
-          <div class="grid two">
+          <h2>Tu vehículo</h2>
+          <div class="grid">
             <label class="field">
               <span>Matrícula</span>
               <input id="plate" data-field="vehicle.plate" autocomplete="off" spellcheck="false" placeholder="1234BCD" maxlength="12" />
               <p class="field-error" data-error-for="vehicle.plate"></p>
             </label>
+            <label class="field">
+              <span>Tipo de inspección</span>
+              <select id="inspection-kind" data-field="inspection.kind"></select>
+              <p class="field-error" data-error-for="inspection.kind"></p>
+            </label>
             <div class="field">
-              <span>Dato que pide la web</span>
-              <div class="segmented" role="radiogroup">
-                <label><input type="radio" name="id-kind" value="vin" checked /> Nº de bastidor</label>
-                <label><input type="radio" name="id-kind" value="registrationDate" /> Fecha de matriculación</label>
+              <span id="id-kind-label">Identificar con</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="id-kind-label">
+                <label><input type="radio" name="id-kind" value="vin" checked />Bastidor</label>
+                <label><input type="radio" name="id-kind" value="registrationDate" />Matriculación</label>
               </div>
             </div>
             <label class="field" id="vin-field">
               <span>Número de bastidor</span>
-              <input id="vin" data-field="vehicle.vin" autocomplete="off" spellcheck="false" placeholder="Completo o sus 6 últimos caracteres" maxlength="20" />
-              <small class="hint">Puedes pegar el bastidor completo: a la web solo se envían los 6 últimos caracteres.</small>
+              <input id="vin" data-field="vehicle.vin" autocomplete="off" spellcheck="false" placeholder="Completo o los 6 últimos caracteres" maxlength="20" />
               <p class="field-error" data-error-for="vehicle.vin"></p>
             </label>
             <label class="field" id="registration-field" hidden>
@@ -56,29 +118,17 @@
               <input id="registration-date" type="date" data-field="vehicle.registrationDate" />
               <p class="field-error" data-error-for="vehicle.registrationDate"></p>
             </label>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>Inspección</h2>
-          <div class="grid two">
-            <label class="field">
-              <span>Tipo de inspección</span>
-              <select id="inspection-kind" data-field="inspection.kind"></select>
-              <small class="hint" id="inspection-hint"></small>
-              <p class="field-error" data-error-for="inspection.kind"></p>
-            </label>
             <label class="field" id="inspection-subtype-field" hidden>
-              <span>Tipo de inspección no periódica</span>
+              <span>Inspección no periódica</span>
               <select id="inspection-subtype" data-field="inspection.subtype"></select>
               <p class="field-error" data-error-for="inspection.subtype"></p>
             </label>
           </div>
           <label class="check">
             <input type="checkbox" id="trailer-enabled" />
-            Paso la inspección con un remolque (conjunto vehículo + remolque)
+            Paso la inspección con remolque
           </label>
-          <div class="grid three" id="trailer-fields" hidden>
+          <div class="grid" id="trailer-fields" hidden>
             <label class="field">
               <span>Matrícula del remolque</span>
               <input id="trailer-plate" data-field="trailer.plate" autocomplete="off" spellcheck="false" placeholder="R1234BBB" maxlength="12" />
@@ -90,7 +140,7 @@
               <p class="field-error" data-error-for="trailer.inspection.kind"></p>
             </label>
             <label class="field" id="trailer-subtype-field" hidden>
-              <span>Tipo no periódica (remolque)</span>
+              <span>No periódica (remolque)</span>
               <select id="trailer-subtype" data-field="trailer.inspection.subtype"></select>
               <p class="field-error" data-error-for="trailer.inspection.subtype"></p>
             </label>
@@ -98,41 +148,58 @@
         </div>
 
         <div class="card">
-          <div class="card-title-row">
+          <div class="title-row">
             <h2>Estaciones</h2>
             <button class="button" id="load-stations">Cargar estaciones</button>
           </div>
           <p class="hint" id="catalog-info">
-            Pulsa «Cargar estaciones» con los datos del vehículo rellenos: la app los comprueba en la web y trae las
-            estaciones y los tipos de inspección reales.
+            Con el vehículo relleno, pulsa «Cargar estaciones»: la app comprueba los datos en la web y trae la lista.
           </p>
-          <p class="progress" id="catalog-progress" hidden></p>
+          <p class="progress" id="catalog-progress" role="status" hidden></p>
           <div class="chips" id="selected-stations"></div>
           <p class="field-error" data-error-for="stations"></p>
-          <input id="station-search" type="search" placeholder="Buscar estación…" hidden />
+          <input id="station-search" type="search" placeholder="Buscar estación" aria-label="Buscar estación" hidden />
           <div class="station-list" id="station-list"></div>
         </div>
 
         <div class="card">
-          <h2>Aviso y frecuencia</h2>
-          <div class="grid two">
+          <h2>Cuándo te viene bien</h2>
+          <div class="grid">
             <label class="field">
-              <span>Avisarme si hay cita el día… o antes</span>
+              <span>Desde el día <small>(opcional)</small></span>
+              <input id="start-date" type="date" data-field="startDate" />
+              <p class="field-error" data-error-for="startDate"></p>
+            </label>
+            <label class="field">
+              <span>Hasta el día</span>
               <input id="deadline" type="date" data-field="deadline" />
               <p class="field-error" data-error-for="deadline"></p>
             </label>
             <label class="field">
-              <span>Consultar cada (minutos)</span>
-              <input id="interval" type="number" min="5" max="1440" step="1" data-field="intervalMinutes" />
-              <small class="hint">Mínimo 5 minutos. Cada consulta varía hasta ±1 minuto al azar.</small>
-              <p class="field-error" data-error-for="intervalMinutes"></p>
+              <span>Desde las</span>
+              <select id="slot-from" data-field="slotHours"></select>
+            </label>
+            <label class="field">
+              <span>Hasta las</span>
+              <select id="slot-to" data-field="slotHours"></select>
             </label>
           </div>
+          <p class="field-error" data-error-for="slotHours"></p>
+          <p class="hint">La web solo enseña el primer día libre de cada estación, así que la app no ve los siguientes.</p>
+        </div>
+
+        <details class="card fold">
+          <summary>Más opciones</summary>
+          <label class="field narrow">
+            <span>Consultar cada (minutos)</span>
+            <input id="interval" type="number" min="5" max="1440" step="1" data-field="intervalMinutes" />
+            <p class="field-error" data-error-for="intervalMinutes"></p>
+          </label>
           <label class="check">
             <input type="checkbox" id="active-hours-enabled" />
-            Consultar solo en este horario
+            Consultar la web solo en un horario
           </label>
-          <div class="grid two" id="active-hours-fields" hidden>
+          <div class="grid" id="active-hours-fields" hidden>
             <label class="field">
               <span>Desde</span>
               <input id="active-from" type="time" data-field="activeHours" />
@@ -145,74 +212,130 @@
           <p class="field-error" data-error-for="activeHours"></p>
           <label class="check">
             <input type="checkbox" id="autostart" />
-            Iniciar con Windows (arranca en la bandeja del sistema)
+            <span id="autostart-label">Iniciar con Windows, en la bandeja del sistema</span>
           </label>
-        </div>
+          <div class="row">
+            <button class="button" id="test-notification">Probar notificación</button>
+            <button class="button danger push" id="wipe-open" type="button">Borrar datos</button>
+          </div>
+        </details>
 
         <div class="actions">
-          <button class="button" id="test-notification">Probar notificación</button>
-          <button class="button" id="test-now">Probar ahora</button>
+          <span class="muted push-right" id="unsaved" role="status"></span>
           <button class="button primary" id="save">Guardar</button>
-        </div>
-      </section>
-
-      <!-- ================================ ESTADO ================================ -->
-      <section id="tab-status" class="tab-panel" role="tabpanel" hidden>
-        <div class="card status-card">
-          <div class="status-main">
-            <span class="state-pill" id="state-pill">—</span>
-            <div class="status-text">
-              <p id="status-message"></p>
-              <p class="muted">
-                Próxima consulta: <strong id="next-check">—</strong>
-                <span class="sep">·</span>
-                Última: <span id="last-check">—</span>
-              </p>
-            </div>
-          </div>
-          <div class="status-actions">
-            <button class="button" id="check-now">Comprobar ahora</button>
-            <button class="button primary" id="toggle-watcher">Iniciar</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>Estaciones</h2>
-          <div class="table-wrap">
-            <table class="results">
-              <thead>
-                <tr>
-                  <th>Estación</th>
-                  <th>Primera fecha disponible</th>
-                  <th>Última comprobación</th>
-                  <th>Resultado</th>
-                </tr>
-              </thead>
-              <tbody id="results-body"></tbody>
-            </table>
-          </div>
-          <p class="hint">La hora solo se consulta cuando la fecha cumple tu límite, para hacer menos peticiones a la web.</p>
-        </div>
-
-        <div class="grid two">
-          <div class="card">
-            <h2>Avisos enviados</h2>
-            <ul class="alerts" id="alerts-list"></ul>
-          </div>
-          <div class="card">
-            <div class="card-title-row">
-              <h2>Registro</h2>
-              <button class="button small" id="open-logs">Abrir carpeta de logs</button>
-            </div>
-            <pre class="log" id="log-tail"></pre>
-          </div>
         </div>
       </section>
     </main>
 
+    <dialog class="dialog" id="booking-dialog" aria-labelledby="booking-title">
+      <form id="booking-form" novalidate>
+        <h2 id="booking-title">¿Te preparo la reserva?</h2>
+        <p class="muted">
+          Cuando aparezca un hueco sonará una alarma y verás aquí la cita, preparada con estos datos. Solo tendrás
+          que comprobarla y resolver una operación sencilla. Hasta entonces, el hueco no es tuyo.
+        </p>
+        <div class="grid">
+          <label class="field">
+            <span>Nombre</span>
+            <input id="booking-name" data-field="booking.name" autocomplete="off" maxlength="50" />
+            <p class="field-error" data-error-for="booking.name"></p>
+          </label>
+          <label class="field">
+            <span>Apellidos</span>
+            <input id="booking-surname" data-field="booking.surname" autocomplete="off" maxlength="80" />
+            <p class="field-error" data-error-for="booking.surname"></p>
+          </label>
+          <label class="field">
+            <span>Móvil</span>
+            <input id="booking-phone" type="tel" data-field="booking.phone" autocomplete="off" maxlength="20" />
+            <p class="field-error" data-error-for="booking.phone"></p>
+          </label>
+          <label class="field">
+            <span>Código postal</span>
+            <input id="booking-postal-code" inputmode="numeric" data-field="booking.postalCode" autocomplete="off" maxlength="5" />
+            <p class="field-error" data-error-for="booking.postalCode"></p>
+          </label>
+          <label class="field wide">
+            <span>Email</span>
+            <input id="booking-email" type="email" data-field="booking.email" autocomplete="off" maxlength="100" />
+            <p class="field-error" data-error-for="booking.email"></p>
+          </label>
+        </div>
+        <p class="hint">Se guardan cifrados en este equipo y solo se envían a itvcita.com. «Solo avisarme» los borra.</p>
+        <div class="row dialog-actions">
+          <button class="button quiet" type="button" id="booking-cancel">Cancelar</button>
+          <button class="button push" type="button" id="booking-skip">Solo avisarme</button>
+          <button class="button primary" type="submit" id="booking-submit">Empezar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Reservar o cambiar una cita. `data-state`: loading, ready, none, error o done. -->
+    <dialog class="dialog flow" id="flow-dialog" aria-labelledby="flow-title">
+      <form id="flow-form" novalidate>
+        <h2 id="flow-title"></h2>
+        <div class="flow-loading" role="status"><span class="spinner" aria-hidden="true"></span><span id="flow-progress"></span></div>
+        <div class="flow-offer">
+          <p class="appointment-when" id="flow-when"></p>
+          <p id="flow-where"></p>
+          <p class="hint" id="flow-current"></p>
+          <p class="note" id="flow-unfit">Ojo: esta cita no entra en las fechas u horas que elegiste.</p>
+        </div>
+        <p class="flow-none">En esta estación no quedan citas. Prueba con otra.</p>
+        <p class="note error" id="flow-message" role="alert"></p>
+        <div class="grid flow-choices">
+          <label class="field">
+            <span>Estación</span>
+            <select id="flow-station"></select>
+          </label>
+          <label class="field flow-time">
+            <span>Hora</span>
+            <select id="flow-time"></select>
+          </label>
+        </div>
+        <label class="field flow-answer">
+          <span>¿Cuánto es <strong id="flow-question"></strong>?</span>
+          <input id="flow-answer" inputmode="numeric" autocomplete="off" maxlength="10" />
+          <small class="hint">VEIASA lo pide para saber que eres una persona. Hasta que confirmes, el hueco no es tuyo.</small>
+        </label>
+        <div class="flow-done">
+          <p>Localizador: <strong class="locator" id="flow-locator"></strong></p>
+          <p class="hint">Lo tienes guardado en Estado, donde puedes modificar o anular la cita. Si no quieres buscar otra, pausa el vigilante.</p>
+        </div>
+        <div class="row dialog-actions">
+          <button class="button quiet" type="button" id="flow-close"></button>
+          <button class="button primary push" type="submit" id="flow-submit"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog small" id="cancel-dialog" aria-labelledby="cancel-title">
+      <h2 id="cancel-title">¿Anular tu cita?</h2>
+      <p id="cancel-text"></p>
+      <div class="row dialog-actions">
+        <button class="button push" id="cancel-no" autofocus>Mantener la cita</button>
+        <button class="button danger" id="cancel-yes">Sí, anularla</button>
+      </div>
+    </dialog>
+
+    <dialog class="dialog small" id="wipe-dialog" aria-labelledby="wipe-title">
+      <h2 id="wipe-title">¿Borrar todos los datos?</h2>
+      <p>
+        Se borrarán de este equipo tu configuración, tus datos de contacto, los avisos y el registro. La app dejará de
+        vigilar. No se puede deshacer.
+      </p>
+      <p class="note" id="wipe-appointment" hidden>
+        Tu cita no se anula. Apunta el localizador antes de seguir: <strong class="locator" id="wipe-locator"></strong>
+      </p>
+      <div class="row dialog-actions">
+        <button class="button push" id="wipe-no" autofocus>Cancelar</button>
+        <button class="button danger" id="wipe-yes">Sí, borrar todo</button>
+      </div>
+    </dialog>
+
     <div class="toast" id="toast" role="status" hidden>
       <span id="toast-text"></span>
-      <button class="button small" id="toast-action" hidden></button>
+      <button class="button" id="toast-action" hidden></button>
     </div>
 
     <script type="module" src="/src/main.ts"></script>
